@@ -1,0 +1,32 @@
+diff --git a/shared/phone/device_vendor.mk b/shared/phone/device_vendor.mk
+index 354c49e7d..d3aa9ca19 100644
+--- a/shared/phone/device_vendor.mk
++++ b/shared/phone/device_vendor.mk
+@@ -64,6 +64,27 @@ DEVICE_PACKAGE_OVERLAYS += device/google/cuttlefish/shared/phone/overlay
+ # Runtime Resource Overlays
+ PRODUCT_PACKAGES += cuttlefish_phone_overlay_frameworks_base_core
+ 
++# IchthysOS branding: ROM name/version props + build-number shown in Settings > About phone.
++ICHTHYS_VERSION := IchthysOS-1.0
++PRODUCT_PRODUCT_PROPERTIES += \
++    ro.ichthys.version=$(ICHTHYS_VERSION) \
++    ro.ichthys.build.version=1.0 \
++    ro.modversion=$(ICHTHYS_VERSION)
++PRODUCT_BUILD_PROP_OVERRIDES += BUILD_DISPLAY_ID="$(ICHTHYS_VERSION) $(BUILD_ID)"
++
++# IchthysOS custom boot animation (ships in the product image).
++PRODUCT_COPY_FILES += \
++    device/google/cuttlefish/shared/phone/bootanimation.zip:$(TARGET_COPY_OUT_PRODUCT)/media/bootanimation.zip
++
++# Custom Options / Configurations app (crDroid/EvoX-style ROM settings)
++PRODUCT_PACKAGES += CustomOptions
++
++# lineage-sdk (foundation for crDroidSettings): framework shared library + settings provider
++PRODUCT_PACKAGES += \
++    org.lineageos.platform \
++    org.lineageos.platform.xml \
++    LineageSettingsProvider
++
+ # MotionContext HAL
+ PRODUCT_PACKAGES += \
+     android.hardware.motioncontext-service.default

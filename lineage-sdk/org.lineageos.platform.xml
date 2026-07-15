@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 The Android Open Source Project. Licensed under the Apache License 2.0. -->
+<permissions>
+    <library name="org.lineageos.platform"
+             file="/system_ext/framework/org.lineageos.platform.jar" />
+</permissions>

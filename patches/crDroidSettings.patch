@@ -1,0 +1,819 @@
+diff --git a/res/drawable/cr_tab_strip_bg.xml b/res/drawable/cr_tab_strip_bg.xml
+index 9559619..60484ad 100644
+--- a/res/drawable/cr_tab_strip_bg.xml
++++ b/res/drawable/cr_tab_strip_bg.xml
+@@ -18,7 +18,7 @@
+ <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+ 
+     <!-- background -->
+-    <item android:drawable="@color/legacy_settingslib_materialColorSurfaceContainer" />
++    <item android:drawable="@color/settingslib_materialColorSurfaceContainer" />
+ 
+     <!-- bottom full-width thin accent line -->
+     <item android:gravity="bottom">
+diff --git a/res/values-night/cr_styles.xml b/res/values-night/cr_styles.xml
+index 38aa095..0105389 100644
+--- a/res/values-night/cr_styles.xml
++++ b/res/values-night/cr_styles.xml
+@@ -18,7 +18,7 @@
+ 
+ 
+     <style name="SupportStyle" parent="Theme.AppCompat.DayNight">
+-        <item name="android:colorBackground">@color/legacy_settingslib_materialColorSurfaceContainer</item>
++        <item name="android:colorBackground">@color/settingslib_materialColorSurfaceContainer</item>
+         <item name="android:windowLightStatusBar">false</item>
+         <item name="colorAccent">@*android:color/accent_device_default_dark</item>
+         <item name="windowActionBar">false</item>
+diff --git a/res/values/cr_strings.xml b/res/values/cr_strings.xml
+index 1aa21f8..9c0d01e 100644
+--- a/res/values/cr_strings.xml
++++ b/res/values/cr_strings.xml
+@@ -15,9 +15,12 @@
+      limitations under the License.
+ -->
+ <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
++    <!-- IchthysOS: disable all vibration -->
++    <string name="disable_all_vibration_title">Disable all vibration</string>
++    <string name="disable_all_vibration_summary">Turn off the vibration motor completely \u2014 no haptics, ringtone, notification, alarm or system vibration</string>
+ 
+     <!-- App Title -->
+-    <string name="crdroid_settings_title">crDroid Settings</string>
++    <string name="crdroid_settings_title">IchthysOS</string>
+     <string name="crdroid_settings_summary">Open goodness</string>
+     <string name="reset_settings_title">Reset settings</string>
+     <string name="reset_settings_message">This will reset most crdroid settings to their default values for the current user. Would you like to continue?</string>
+diff --git a/res/values/cr_styles.xml b/res/values/cr_styles.xml
+index 2565965..2f0fb9d 100644
+--- a/res/values/cr_styles.xml
++++ b/res/values/cr_styles.xml
+@@ -24,7 +24,7 @@
+     </style>
+ 
+     <style name="SupportStyle" parent="Theme.AppCompat.DayNight">
+-        <item name="android:colorBackground">@color/legacy_settingslib_materialColorSurfaceContainer</item>
++        <item name="android:colorBackground">@color/settingslib_materialColorSurfaceContainer</item>
+         <item name="android:windowLightStatusBar">true</item>
+         <item name="colorAccent">@*android:color/accent_device_default_light</item>
+         <item name="windowActionBar">false</item>
+diff --git a/res/xml/crdroid_settings_sound.xml b/res/xml/crdroid_settings_sound.xml
+index 7211c05..4c906d7 100644
+--- a/res/xml/crdroid_settings_sound.xml
++++ b/res/xml/crdroid_settings_sound.xml
+@@ -19,6 +19,14 @@
+     xmlns:lineage="http://schemas.android.com/apk/res-auto"
+     xmlns:settings="http://schemas.android.com/apk/res/com.android.settings">
+ 
++    <!-- IchthysOS: global disable-all-vibration master toggle -->
++    <com.crdroid.settings.preferences.SystemSettingSwitchPreference
++        android:key="disable_all_vibration"
++        android:icon="@drawable/ic_cellphone_sound"
++        android:title="@string/disable_all_vibration_title"
++        android:summary="@string/disable_all_vibration_summary"
++        android:defaultValue="false" />
++
+     <!-- Screenshot Sound  -->
+     <com.crdroid.settings.preferences.SystemSettingSwitchPreference
+         android:key="screenshot_shutter_sound"
+diff --git a/res/xml/status_bar_clock.xml b/res/xml/status_bar_clock.xml
+index 546d5b1..19cfb86 100644
+--- a/res/xml/status_bar_clock.xml
++++ b/res/xml/status_bar_clock.xml
+@@ -29,7 +29,7 @@
+         android:key="status_bar_clock_seconds"
+         android:title="@string/status_bar_clock_seconds_title"
+         android:summary="@string/status_bar_clock_seconds_summary"
+-        android:defaultValue="false" />
++        android:defaultValue="true" />
+ 
+     <com.crdroid.settings.preferences.SystemSettingSwitchPreference
+         android:key="status_bar_clock_period_separator"
+diff --git a/src/com/crdroid/settings/crDroidSettingsLayout.kt b/src/com/crdroid/settings/crDroidSettingsLayout.kt
+index c501cf4..e0aeb1b 100644
+--- a/src/com/crdroid/settings/crDroidSettingsLayout.kt
++++ b/src/com/crdroid/settings/crDroidSettingsLayout.kt
+@@ -133,7 +133,7 @@ class crDroidSettingsLayout : SettingsPreferenceFragment() {
+     }
+ 
+     override fun getMetricsCategory(): Int =
+-        MetricsProto.MetricsEvent.CRDROID_SETTINGS
++        MetricsProto.MetricsEvent.VIEW_UNKNOWN
+ 
+     companion object {
+         private const val MENU_RESET = Menu.FIRST
+diff --git a/src/com/crdroid/settings/fragments/About.java b/src/com/crdroid/settings/fragments/About.java
+index 7f67313..1a96ec1 100644
+--- a/src/com/crdroid/settings/fragments/About.java
++++ b/src/com/crdroid/settings/fragments/About.java
+@@ -108,7 +108,7 @@ public class About extends SettingsPreferenceFragment {
+ 
+     @Override
+     public int getMetricsCategory() {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+     }
+ 
+     /**
+diff --git a/src/com/crdroid/settings/fragments/Buttons.java b/src/com/crdroid/settings/fragments/Buttons.java
+index 280574d..f737c0d 100644
+--- a/src/com/crdroid/settings/fragments/Buttons.java
++++ b/src/com/crdroid/settings/fragments/Buttons.java
+@@ -183,18 +183,18 @@ public class Buttons extends SettingsPreferenceFragment implements
+         // Home button answers calls.
+         mHomeAnswerCall = findPreference(KEY_HOME_ANSWER_CALL);
+ 
+-        Action defaultHomeLongPressAction = Action.fromIntSafe(res.getInteger(
+-                org.lineageos.platform.internal.R.integer.config_longPressOnHomeBehavior));
+-        Action defaultHomeDoubleTapAction = Action.fromIntSafe(res.getInteger(
+-                org.lineageos.platform.internal.R.integer.config_doubleTapOnHomeBehavior));
+-        Action defaultAppSwitchLongPressAction = Action.fromIntSafe(res.getInteger(
+-                org.lineageos.platform.internal.R.integer.config_longPressOnAppSwitchBehavior));
++        Action defaultHomeLongPressAction = Action.fromIntSafe(DeviceUtils.getLineageInteger(
++                getActivity(), org.lineageos.platform.internal.R.integer.config_longPressOnHomeBehavior, 3));
++        Action defaultHomeDoubleTapAction = Action.fromIntSafe(DeviceUtils.getLineageInteger(
++                getActivity(), org.lineageos.platform.internal.R.integer.config_doubleTapOnHomeBehavior, 0));
++        Action defaultAppSwitchLongPressAction = Action.fromIntSafe(DeviceUtils.getLineageInteger(
++                getActivity(), org.lineageos.platform.internal.R.integer.config_longPressOnAppSwitchBehavior, 0));
+         Action defaultAssistLongPressAction = Action.VOICE_SEARCH;
+         Action homeLongPressAction = Action.fromSettings(resolver,
+                 LineageSettings.System.KEY_HOME_LONG_PRESS_ACTION,
+                 defaultHomeLongPressAction);
+-        Action defaultBackLongPressAction = Action.fromIntSafe(res.getInteger(
+-                org.lineageos.platform.internal.R.integer.config_longPressOnBackBehavior));
++        Action defaultBackLongPressAction = Action.fromIntSafe(DeviceUtils.getLineageInteger(
++                getActivity(), org.lineageos.platform.internal.R.integer.config_longPressOnBackBehavior, 0));
+         Action homeDoubleTapAction = Action.fromSettings(resolver,
+                 LineageSettings.System.KEY_HOME_DOUBLE_TAP_ACTION,
+                 defaultHomeDoubleTapAction);
+@@ -329,7 +329,7 @@ public class Buttons extends SettingsPreferenceFragment implements
+                 prefScreen.removePreference(mCameraWakeScreen);
+             }
+             // Only show 'Camera sleep on release' if the device has a focus key
+-            if (res.getBoolean(org.lineageos.platform.internal.R.bool.config_singleStageCameraKey)) {
++            if (DeviceUtils.getLineageBoolean(getActivity(), org.lineageos.platform.internal.R.bool.config_singleStageCameraKey, false)) {
+                 prefScreen.removePreference(mCameraSleepOnRelease);
+             }
+         }
+@@ -376,8 +376,8 @@ public class Buttons extends SettingsPreferenceFragment implements
+         }
+ 
+         if (mCameraWakeScreen != null) {
+-            if (mCameraSleepOnRelease != null && !res.getBoolean(
+-                    org.lineageos.platform.internal.R.bool.config_singleStageCameraKey)) {
++            if (mCameraSleepOnRelease != null && !DeviceUtils.getLineageBoolean(getActivity(),
++                    org.lineageos.platform.internal.R.bool.config_singleStageCameraKey, false)) {
+                 mCameraSleepOnRelease.setDependency(KEY_CAMERA_WAKE_SCREEN);
+             }
+         }
+@@ -583,7 +583,7 @@ public class Buttons extends SettingsPreferenceFragment implements
+ 
+     @Override
+     public int getMetricsCategory() {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+     }
+ 
+     /**
+diff --git a/src/com/crdroid/settings/fragments/LockScreen.java b/src/com/crdroid/settings/fragments/LockScreen.java
+index 422699b..b2eac22 100644
+--- a/src/com/crdroid/settings/fragments/LockScreen.java
++++ b/src/com/crdroid/settings/fragments/LockScreen.java
+@@ -178,7 +178,7 @@ public class LockScreen extends SettingsPreferenceFragment
+ 
+     @Override
+     public int getMetricsCategory() {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+     }
+ 
+     /**
+diff --git a/src/com/crdroid/settings/fragments/Miscellaneous.java b/src/com/crdroid/settings/fragments/Miscellaneous.java
+index 58a0606..098d3a9 100644
+--- a/src/com/crdroid/settings/fragments/Miscellaneous.java
++++ b/src/com/crdroid/settings/fragments/Miscellaneous.java
+@@ -124,7 +124,7 @@ public class Miscellaneous extends SettingsPreferenceFragment implements
+ 
+     @Override
+     public int getMetricsCategory() {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+     }
+ 
+     /**
+diff --git a/src/com/crdroid/settings/fragments/Navigation.java b/src/com/crdroid/settings/fragments/Navigation.java
+index c85d158..7e5347a 100644
+--- a/src/com/crdroid/settings/fragments/Navigation.java
++++ b/src/com/crdroid/settings/fragments/Navigation.java
+@@ -69,6 +69,6 @@ public class Navigation extends SettingsPreferenceFragment {
+ 
+     @Override
+     public int getMetricsCategory() {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+     }
+ }
+diff --git a/src/com/crdroid/settings/fragments/Notifications.java b/src/com/crdroid/settings/fragments/Notifications.java
+index cac5b86..648c4ac 100644
+--- a/src/com/crdroid/settings/fragments/Notifications.java
++++ b/src/com/crdroid/settings/fragments/Notifications.java
+@@ -40,6 +40,7 @@ import com.android.settingslib.search.SearchIndexable;
+ import com.android.internal.util.crdroid.Utils;
+ 
+ import com.crdroid.settings.preferences.CustomSeekBarPreference;
++import com.crdroid.settings.utils.DeviceUtils;
+ 
+ import java.util.List;
+ 
+@@ -82,8 +83,8 @@ public class Notifications extends SettingsPreferenceFragment implements
+         mHeadsUpTimeOut.setDefaultValue(getDefaultDecay(mContext));
+ 
+         mBatLights = (Preference) prefScreen.findPreference(BATTERY_LIGHTS_PREF);
+-        boolean mBatLightsSupported = res.getInteger(
+-                org.lineageos.platform.internal.R.integer.config_deviceLightCapabilities) >= 64;
++        boolean mBatLightsSupported = DeviceUtils.getLineageInteger(mContext,
++                org.lineageos.platform.internal.R.integer.config_deviceLightCapabilities, 8) >= 64;
+         if (!mBatLightsSupported)
+             prefScreen.removePreference(mBatLights);
+ 
+@@ -172,7 +173,7 @@ public class Notifications extends SettingsPreferenceFragment implements
+ 
+     @Override
+     public int getMetricsCategory() {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+     }
+ 
+     /**
+@@ -186,8 +187,8 @@ public class Notifications extends SettingsPreferenceFragment implements
+                     List<String> keys = super.getNonIndexableKeys(context);
+                     final Resources res = context.getResources();
+ 
+-                    boolean mBatLightsSupported = res.getInteger(
+-                            org.lineageos.platform.internal.R.integer.config_deviceLightCapabilities) >= 64;
++                    boolean mBatLightsSupported = DeviceUtils.getLineageInteger(context,
++                            org.lineageos.platform.internal.R.integer.config_deviceLightCapabilities, 8) >= 64;
+                     if (!mBatLightsSupported)
+                         keys.add(BATTERY_LIGHTS_PREF);
+ 
+diff --git a/src/com/crdroid/settings/fragments/QuickSettings.java b/src/com/crdroid/settings/fragments/QuickSettings.java
+index 203a223..caaa028 100644
+--- a/src/com/crdroid/settings/fragments/QuickSettings.java
++++ b/src/com/crdroid/settings/fragments/QuickSettings.java
+@@ -215,7 +215,7 @@ public class QuickSettings extends SettingsPreferenceFragment implements
+ 
+     @Override
+     public int getMetricsCategory() {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+     }
+ 
+     /**
+diff --git a/src/com/crdroid/settings/fragments/Sound.java b/src/com/crdroid/settings/fragments/Sound.java
+index 30f4b14..95e10ac 100644
+--- a/src/com/crdroid/settings/fragments/Sound.java
++++ b/src/com/crdroid/settings/fragments/Sound.java
+@@ -134,7 +134,7 @@ public class Sound extends SettingsPreferenceFragment {
+ 
+     @Override
+     public int getMetricsCategory() {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+     }
+ 
+     /**
+diff --git a/src/com/crdroid/settings/fragments/StatusBar.java b/src/com/crdroid/settings/fragments/StatusBar.java
+index e0ef770..54dd4f5 100644
+--- a/src/com/crdroid/settings/fragments/StatusBar.java
++++ b/src/com/crdroid/settings/fragments/StatusBar.java
+@@ -275,7 +275,7 @@ public class StatusBar extends SettingsPreferenceFragment implements
+ 
+     @Override
+     public int getMetricsCategory() {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+     }
+ 
+     /**
+diff --git a/src/com/crdroid/settings/fragments/UserInterface.java b/src/com/crdroid/settings/fragments/UserInterface.java
+index 6e7137c..6743d2d 100644
+--- a/src/com/crdroid/settings/fragments/UserInterface.java
++++ b/src/com/crdroid/settings/fragments/UserInterface.java
+@@ -97,7 +97,7 @@ public class UserInterface extends SettingsPreferenceFragment implements
+ 
+     @Override
+     public int getMetricsCategory() {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+     }
+ 
+     /**
+diff --git a/src/com/crdroid/settings/fragments/about/ChangelogFragment.java b/src/com/crdroid/settings/fragments/about/ChangelogFragment.java
+index 59dbd6f..2c02a55 100644
+--- a/src/com/crdroid/settings/fragments/about/ChangelogFragment.java
++++ b/src/com/crdroid/settings/fragments/about/ChangelogFragment.java
+@@ -123,6 +123,6 @@ public class ChangelogFragment extends SettingsPreferenceFragment {
+ 
+     @Override
+     public int getMetricsCategory() {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+      }
+ }
+diff --git a/src/com/crdroid/settings/fragments/buttons/ButtonBacklightBrightness.java b/src/com/crdroid/settings/fragments/buttons/ButtonBacklightBrightness.java
+index 9eaab3b..59abc95 100644
+--- a/src/com/crdroid/settings/fragments/buttons/ButtonBacklightBrightness.java
++++ b/src/com/crdroid/settings/fragments/buttons/ButtonBacklightBrightness.java
+@@ -72,20 +72,20 @@ public class ButtonBacklightBrightness extends CustomDialogPref<AlertDialog> imp
+ 
+         if (DeviceUtils.hasKeyboardBacklightSupport(context)) {
+             final boolean isSingleValue = KEYBOARD_BRIGHTNESS_TOGGLE_MODE_ONLY ==
+-                    context.getResources().getInteger(org.lineageos.platform.internal.R.integer
+-                            .config_deviceSupportsKeyboardBrightnessControl);
++                    DeviceUtils.getLineageInteger(context, org.lineageos.platform.internal.R.integer
++                            .config_deviceSupportsKeyboardBrightnessControl, 0);
+             mKeyboardBrightness = new BrightnessControl(
+                     LineageSettings.Secure.KEYBOARD_BRIGHTNESS, isSingleValue);
+             mActiveControl = mKeyboardBrightness;
+         }
+         if (DeviceUtils.hasButtonBacklightSupport(context)) {
+             final boolean isSingleValue = BUTTON_BRIGHTNESS_TOGGLE_MODE_ONLY ==
+-                    context.getResources().getInteger(org.lineageos.platform.internal.R.integer
+-                            .config_deviceSupportsButtonBrightnessControl);
++                    DeviceUtils.getLineageInteger(context, org.lineageos.platform.internal.R.integer
++                            .config_deviceSupportsButtonBrightnessControl, 0);
+ 
+-            float defaultBrightness = context.getResources().getFloat(
++            float defaultBrightness = DeviceUtils.getLineageFloat(context,
+                     org.lineageos.platform.internal.R.dimen
+-                            .config_buttonBrightnessSettingDefaultFloat);
++                            .config_buttonBrightnessSettingDefaultFloat, 1.0f);
+ 
+             mButtonBrightness = new ButtonBrightnessControl(
+                     LineageSettings.Secure.BUTTON_BRIGHTNESS,
+@@ -462,8 +462,8 @@ public class ButtonBacklightBrightness extends CustomDialogPref<AlertDialog> imp
+ 
+     public static void reset(Context mContext) {
+         ContentResolver resolver = mContext.getContentResolver();
+-        float defaultBrightness = mContext.getResources().getFloat(
+-                org.lineageos.platform.internal.R.dimen.config_buttonBrightnessSettingDefaultFloat);
++        float defaultBrightness = DeviceUtils.getLineageFloat(mContext,
++                org.lineageos.platform.internal.R.dimen.config_buttonBrightnessSettingDefaultFloat, 1.0f);
+ 
+         LineageSettings.Secure.putFloatForUser(resolver,
+                 LineageSettings.Secure.BUTTON_BRIGHTNESS, defaultBrightness, UserHandle.USER_CURRENT);
+diff --git a/src/com/crdroid/settings/fragments/buttons/PowerMenuActions.java b/src/com/crdroid/settings/fragments/buttons/PowerMenuActions.java
+index c26cd0c..4ecb34d 100644
+--- a/src/com/crdroid/settings/fragments/buttons/PowerMenuActions.java
++++ b/src/com/crdroid/settings/fragments/buttons/PowerMenuActions.java
+@@ -230,6 +230,6 @@ public class PowerMenuActions extends SettingsPreferenceFragment {
+ 
+     @Override
+     public int getMetricsCategory() {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+     }
+ }
+diff --git a/src/com/crdroid/settings/fragments/lockscreen/CustomClockPreview.java b/src/com/crdroid/settings/fragments/lockscreen/CustomClockPreview.java
+index 0248902..f63852b 100644
+--- a/src/com/crdroid/settings/fragments/lockscreen/CustomClockPreview.java
++++ b/src/com/crdroid/settings/fragments/lockscreen/CustomClockPreview.java
+@@ -222,6 +222,6 @@ public class CustomClockPreview extends SettingsPreferenceFragment {
+ 
+     @Override
+     public int getMetricsCategory() {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+     }
+ }
+diff --git a/src/com/crdroid/settings/fragments/lockscreen/MediaArtSettings.java b/src/com/crdroid/settings/fragments/lockscreen/MediaArtSettings.java
+index 60c862f..0e9a042 100644
+--- a/src/com/crdroid/settings/fragments/lockscreen/MediaArtSettings.java
++++ b/src/com/crdroid/settings/fragments/lockscreen/MediaArtSettings.java
+@@ -56,6 +56,6 @@ public class MediaArtSettings extends SettingsPreferenceFragment {
+ 
+     @Override
+     public int getMetricsCategory() {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+     }
+ }
+diff --git a/src/com/crdroid/settings/fragments/lockscreen/PulseSettings.java b/src/com/crdroid/settings/fragments/lockscreen/PulseSettings.java
+index 2b8c14a..656d68f 100644
+--- a/src/com/crdroid/settings/fragments/lockscreen/PulseSettings.java
++++ b/src/com/crdroid/settings/fragments/lockscreen/PulseSettings.java
+@@ -69,6 +69,6 @@ public class PulseSettings extends SettingsPreferenceFragment {
+ 
+     @Override
+     public int getMetricsCategory() {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+     }
+ }
+diff --git a/src/com/crdroid/settings/fragments/lockscreen/UdfpsAnimation.kt b/src/com/crdroid/settings/fragments/lockscreen/UdfpsAnimation.kt
+index 551564a..5a19b88 100644
+--- a/src/com/crdroid/settings/fragments/lockscreen/UdfpsAnimation.kt
++++ b/src/com/crdroid/settings/fragments/lockscreen/UdfpsAnimation.kt
+@@ -100,7 +100,7 @@ class UdfpsAnimation : SettingsPreferenceFragment() {
+         return view
+     }
+ 
+-    override fun getMetricsCategory(): Int = MetricsEvent.CRDROID_SETTINGS
++    override fun getMetricsCategory(): Int = MetricsEvent.VIEW_UNKNOWN
+ 
+     private fun getDrawableByName(drawableName: String): Drawable? {
+         val res = udfpsRes ?: return null
+diff --git a/src/com/crdroid/settings/fragments/lockscreen/UdfpsIconPicker.kt b/src/com/crdroid/settings/fragments/lockscreen/UdfpsIconPicker.kt
+index 1a98ac1..d6280b2 100644
+--- a/src/com/crdroid/settings/fragments/lockscreen/UdfpsIconPicker.kt
++++ b/src/com/crdroid/settings/fragments/lockscreen/UdfpsIconPicker.kt
+@@ -113,7 +113,7 @@ class UdfpsIconPicker : SettingsPreferenceFragment() {
+         }
+     }
+ 
+-    override fun getMetricsCategory(): Int = MetricsEvent.CRDROID_SETTINGS
++    override fun getMetricsCategory(): Int = MetricsEvent.VIEW_UNKNOWN
+ 
+     companion object {
+         @JvmStatic
+diff --git a/src/com/crdroid/settings/fragments/misc/GameSpoofing.kt b/src/com/crdroid/settings/fragments/misc/GameSpoofing.kt
+index 2a56678..f916946 100644
+--- a/src/com/crdroid/settings/fragments/misc/GameSpoofing.kt
++++ b/src/com/crdroid/settings/fragments/misc/GameSpoofing.kt
+@@ -308,7 +308,7 @@ class GameSpoofing : SettingsPreferenceFragment() {
+         Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
+     }
+ 
+-    override fun getMetricsCategory(): Int = MetricsProto.MetricsEvent.CRDROID_SETTINGS
++    override fun getMetricsCategory(): Int = MetricsProto.MetricsEvent.VIEW_UNKNOWN
+ 
+     companion object {
+         private const val TAG = "GameSpoofing"
+diff --git a/src/com/crdroid/settings/fragments/misc/PlayIntegrityFix.kt b/src/com/crdroid/settings/fragments/misc/PlayIntegrityFix.kt
+index f41d76e..195800f 100644
+--- a/src/com/crdroid/settings/fragments/misc/PlayIntegrityFix.kt
++++ b/src/com/crdroid/settings/fragments/misc/PlayIntegrityFix.kt
+@@ -284,7 +284,7 @@ class PlayIntegrityFix : SettingsPreferenceFragment() {
+         Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
+     }
+ 
+-    override fun getMetricsCategory(): Int = MetricsProto.MetricsEvent.CRDROID_SETTINGS
++    override fun getMetricsCategory(): Int = MetricsProto.MetricsEvent.VIEW_UNKNOWN
+ 
+     companion object {
+         private const val TAG = "PlayIntegrityFix"
+diff --git a/src/com/crdroid/settings/fragments/misc/SensorBlock.java b/src/com/crdroid/settings/fragments/misc/SensorBlock.java
+index cf67aea..0acba9b 100644
+--- a/src/com/crdroid/settings/fragments/misc/SensorBlock.java
++++ b/src/com/crdroid/settings/fragments/misc/SensorBlock.java
+@@ -102,13 +102,13 @@ public class SensorBlock extends SettingsPreferenceFragment
+ 
+     @Override
+     public int getMetricsCategory() {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+     }
+ 
+     @Override
+     public int getDialogMetricsCategory(int dialogId) {
+         if (dialogId == DIALOG_BLOCKED_APPS) {
+-            return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++            return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+         }
+         return 0;
+     }
+diff --git a/src/com/crdroid/settings/fragments/misc/TrickyStore.kt b/src/com/crdroid/settings/fragments/misc/TrickyStore.kt
+index bd6a412..3c2dc42 100644
+--- a/src/com/crdroid/settings/fragments/misc/TrickyStore.kt
++++ b/src/com/crdroid/settings/fragments/misc/TrickyStore.kt
+@@ -240,7 +240,7 @@ class TrickyStore : SettingsPreferenceFragment() {
+     private fun toast(msg: String) =
+         Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
+ 
+-    override fun getMetricsCategory(): Int = MetricsProto.MetricsEvent.CRDROID_SETTINGS
++    override fun getMetricsCategory(): Int = MetricsProto.MetricsEvent.VIEW_UNKNOWN
+ 
+     companion object {
+         private const val KEYBOX_KEY = "spoof_trickystore_keybox"
+diff --git a/src/com/crdroid/settings/fragments/notifications/notificationlight/BatteryLightSettings.java b/src/com/crdroid/settings/fragments/notifications/notificationlight/BatteryLightSettings.java
+index db6a464..f2929b7 100644
+--- a/src/com/crdroid/settings/fragments/notifications/notificationlight/BatteryLightSettings.java
++++ b/src/com/crdroid/settings/fragments/notifications/notificationlight/BatteryLightSettings.java
+@@ -305,7 +305,7 @@ public class BatteryLightSettings extends SettingsPreferenceFragment implements
+ 
+     @Override
+     public int getMetricsCategory() {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+     }
+ 
+     public static final BaseSearchIndexProvider SEARCH_INDEX_DATA_PROVIDER =
+diff --git a/src/com/crdroid/settings/fragments/notifications/notificationlight/NotificationLightSettings.java b/src/com/crdroid/settings/fragments/notifications/notificationlight/NotificationLightSettings.java
+index 2022c96..23efb88 100644
+--- a/src/com/crdroid/settings/fragments/notifications/notificationlight/NotificationLightSettings.java
++++ b/src/com/crdroid/settings/fragments/notifications/notificationlight/NotificationLightSettings.java
+@@ -557,12 +557,12 @@ public class NotificationLightSettings extends SettingsPreferenceFragment implem
+ 
+     @Override
+     public int getDialogMetricsCategory(int dialogId) {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+      }
+ 
+     @Override
+     public int getMetricsCategory() {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+     }
+ 
+     public static final BaseSearchIndexProvider SEARCH_INDEX_DATA_PROVIDER =
+diff --git a/src/com/crdroid/settings/fragments/quicksettings/LayoutSettings.java b/src/com/crdroid/settings/fragments/quicksettings/LayoutSettings.java
+index 17ebe6b..60d45d3 100644
+--- a/src/com/crdroid/settings/fragments/quicksettings/LayoutSettings.java
++++ b/src/com/crdroid/settings/fragments/quicksettings/LayoutSettings.java
+@@ -58,7 +58,7 @@ public class LayoutSettings extends SettingsPreferenceFragment {
+ 
+     @Override
+     public int getMetricsCategory() {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+     }
+ 
+     /**
+diff --git a/src/com/crdroid/settings/fragments/quicksettings/QsHeaderImageSettings.java b/src/com/crdroid/settings/fragments/quicksettings/QsHeaderImageSettings.java
+index fa5b851..0047111 100644
+--- a/src/com/crdroid/settings/fragments/quicksettings/QsHeaderImageSettings.java
++++ b/src/com/crdroid/settings/fragments/quicksettings/QsHeaderImageSettings.java
+@@ -224,7 +224,7 @@ public class QsHeaderImageSettings extends SettingsPreferenceFragment implements
+ 
+     @Override
+     public int getMetricsCategory() {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+     }
+ 
+     @Override
+diff --git a/src/com/crdroid/settings/fragments/statusbar/BatteryBar.java b/src/com/crdroid/settings/fragments/statusbar/BatteryBar.java
+index 6df7380..4c520a3 100644
+--- a/src/com/crdroid/settings/fragments/statusbar/BatteryBar.java
++++ b/src/com/crdroid/settings/fragments/statusbar/BatteryBar.java
+@@ -59,6 +59,6 @@ public class BatteryBar extends SettingsPreferenceFragment {
+ 
+     @Override
+     public int getMetricsCategory() {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+     }
+ }
+diff --git a/src/com/crdroid/settings/fragments/statusbar/Clock.java b/src/com/crdroid/settings/fragments/statusbar/Clock.java
+index e8bc471..a6cf45b 100644
+--- a/src/com/crdroid/settings/fragments/statusbar/Clock.java
++++ b/src/com/crdroid/settings/fragments/statusbar/Clock.java
+@@ -232,6 +232,6 @@ public class Clock extends SettingsPreferenceFragment
+ 
+     @Override
+     public int getMetricsCategory() {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+     }
+ }
+diff --git a/src/com/crdroid/settings/fragments/statusbar/DynamicBar.kt b/src/com/crdroid/settings/fragments/statusbar/DynamicBar.kt
+index 932b283..569ec45 100644
+--- a/src/com/crdroid/settings/fragments/statusbar/DynamicBar.kt
++++ b/src/com/crdroid/settings/fragments/statusbar/DynamicBar.kt
+@@ -165,7 +165,7 @@ class DynamicBar : SettingsPreferenceFragment() {
+     }
+ 
+     override fun getMetricsCategory(): Int {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN
+     }
+ 
+     companion object {
+diff --git a/src/com/crdroid/settings/fragments/statusbar/DynamicBarGuide.kt b/src/com/crdroid/settings/fragments/statusbar/DynamicBarGuide.kt
+index fa9e0c7..7dc3017 100644
+--- a/src/com/crdroid/settings/fragments/statusbar/DynamicBarGuide.kt
++++ b/src/com/crdroid/settings/fragments/statusbar/DynamicBarGuide.kt
+@@ -58,6 +58,6 @@ class DynamicBarGuide : SettingsPreferenceFragment() {
+     }
+ 
+     override fun getMetricsCategory(): Int {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN
+     }
+ }
+diff --git a/src/com/crdroid/settings/fragments/statusbar/NetworkTrafficSettings.java b/src/com/crdroid/settings/fragments/statusbar/NetworkTrafficSettings.java
+index 98ec3e2..9305cb3 100644
+--- a/src/com/crdroid/settings/fragments/statusbar/NetworkTrafficSettings.java
++++ b/src/com/crdroid/settings/fragments/statusbar/NetworkTrafficSettings.java
+@@ -56,6 +56,6 @@ public class NetworkTrafficSettings extends SettingsPreferenceFragment {
+ 
+     @Override
+     public int getMetricsCategory() {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+     }
+ }
+diff --git a/src/com/crdroid/settings/fragments/ui/DozeSettings.java b/src/com/crdroid/settings/fragments/ui/DozeSettings.java
+index 80961a6..9cdb20a 100644
+--- a/src/com/crdroid/settings/fragments/ui/DozeSettings.java
++++ b/src/com/crdroid/settings/fragments/ui/DozeSettings.java
+@@ -262,7 +262,7 @@ public class DozeSettings extends SettingsPreferenceFragment implements
+ 
+     @Override
+     public int getMetricsCategory() {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+     }
+ 
+     /**
+diff --git a/src/com/crdroid/settings/fragments/ui/EdgeLightSettings.kt b/src/com/crdroid/settings/fragments/ui/EdgeLightSettings.kt
+index 09303c6..ae24f99 100644
+--- a/src/com/crdroid/settings/fragments/ui/EdgeLightSettings.kt
++++ b/src/com/crdroid/settings/fragments/ui/EdgeLightSettings.kt
+@@ -22,7 +22,7 @@ class EdgeLightSettings : SettingsPreferenceFragment() {
+         addPreferencesFromResource(R.xml.edge_light_settings)
+     }
+ 
+-    override fun getMetricsCategory(): Int = MetricsProto.MetricsEvent.CRDROID_SETTINGS
++    override fun getMetricsCategory(): Int = MetricsProto.MetricsEvent.VIEW_UNKNOWN
+ 
+     companion object {
+         @JvmStatic
+diff --git a/src/com/crdroid/settings/fragments/ui/GradientSettings.kt b/src/com/crdroid/settings/fragments/ui/GradientSettings.kt
+index 2f268a2..a5e897c 100644
+--- a/src/com/crdroid/settings/fragments/ui/GradientSettings.kt
++++ b/src/com/crdroid/settings/fragments/ui/GradientSettings.kt
+@@ -62,7 +62,7 @@ class GradientSettings : SettingsPreferenceFragment() {
+     }
+ 
+     override fun getMetricsCategory(): Int {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN
+     }
+ 
+     companion object {
+diff --git a/src/com/crdroid/settings/fragments/ui/MonetSettings.java b/src/com/crdroid/settings/fragments/ui/MonetSettings.java
+index f3b3bcc..028ecae 100644
+--- a/src/com/crdroid/settings/fragments/ui/MonetSettings.java
++++ b/src/com/crdroid/settings/fragments/ui/MonetSettings.java
+@@ -407,7 +407,7 @@ public class MonetSettings extends DashboardFragment implements
+ 
+     @Override
+     public int getMetricsCategory() {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+     }
+ 
+     @Override
+diff --git a/src/com/crdroid/settings/fragments/ui/NavbarStyles.java b/src/com/crdroid/settings/fragments/ui/NavbarStyles.java
+index 8cbf583..73bed4c 100644
+--- a/src/com/crdroid/settings/fragments/ui/NavbarStyles.java
++++ b/src/com/crdroid/settings/fragments/ui/NavbarStyles.java
+@@ -80,7 +80,7 @@ public class NavbarStyles extends SettingsPreferenceFragment {
+ 
+     @Override
+     public int getMetricsCategory() {
+-        return MetricsEvent.CRDROID_SETTINGS;
++        return MetricsEvent.VIEW_UNKNOWN;
+     }
+ 
+     public static class Adapter extends RecyclerView.Adapter<Adapter.CustomViewHolder> {
+diff --git a/src/com/crdroid/settings/fragments/ui/SettingsIcon.kt b/src/com/crdroid/settings/fragments/ui/SettingsIcon.kt
+index 76ca4c2..1fe7ea4 100644
+--- a/src/com/crdroid/settings/fragments/ui/SettingsIcon.kt
++++ b/src/com/crdroid/settings/fragments/ui/SettingsIcon.kt
+@@ -22,7 +22,7 @@ class SettingsIcon : SettingsPreferenceFragment() {
+         addPreferencesFromResource(R.xml.settings_icons)
+     }
+ 
+-    override fun getMetricsCategory(): Int = MetricsProto.MetricsEvent.CRDROID_SETTINGS
++    override fun getMetricsCategory(): Int = MetricsProto.MetricsEvent.VIEW_UNKNOWN
+ 
+     companion object {
+         @JvmStatic
+diff --git a/src/com/crdroid/settings/fragments/ui/SmartPixels.java b/src/com/crdroid/settings/fragments/ui/SmartPixels.java
+index c977804..72478a6 100644
+--- a/src/com/crdroid/settings/fragments/ui/SmartPixels.java
++++ b/src/com/crdroid/settings/fragments/ui/SmartPixels.java
+@@ -56,6 +56,6 @@ public class SmartPixels extends SettingsPreferenceFragment {
+ 
+     @Override
+     public int getMetricsCategory() {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+     }
+ }
+diff --git a/src/com/crdroid/settings/fragments/ui/doze/AODSchedule.java b/src/com/crdroid/settings/fragments/ui/doze/AODSchedule.java
+index 9d1b8e2..397d254 100644
+--- a/src/com/crdroid/settings/fragments/ui/doze/AODSchedule.java
++++ b/src/com/crdroid/settings/fragments/ui/doze/AODSchedule.java
+@@ -178,6 +178,6 @@ public class AODSchedule extends SettingsPreferenceFragment implements
+ 
+     @Override
+     public int getMetricsCategory() {
+-        return MetricsProto.MetricsEvent.CRDROID_SETTINGS;
++        return MetricsProto.MetricsEvent.VIEW_UNKNOWN;
+     }
+ }
+diff --git a/src/com/crdroid/settings/utils/DeviceUtils.java b/src/com/crdroid/settings/utils/DeviceUtils.java
+index 592a24c..8486036 100644
+--- a/src/com/crdroid/settings/utils/DeviceUtils.java
++++ b/src/com/crdroid/settings/utils/DeviceUtils.java
+@@ -18,6 +18,7 @@ package com.crdroid.settings.utils;
+ import android.content.ContentResolver;
+ import android.content.Context;
+ import android.content.res.Configuration;
++import android.content.res.Resources;
+ import android.hardware.fingerprint.FingerprintManager;
+ import android.graphics.Point;
+ import android.graphics.Rect;
+@@ -38,6 +39,36 @@ import static org.lineageos.internal.util.DeviceKeysConstants.*;
+ 
+ public class DeviceUtils {
+ 
++    /*
++     * IchthysOS: the org.lineageos.platform-res package (id 0x3f) is not always attached
++     * to an app's runtime AssetManager (e.g. it isn't on Cuttlefish), so reads of
++     * org.lineageos.platform.internal.R.* resources throw Resources.NotFoundException.
++     * These helpers fall back to the lineage-sdk config.xml defaults instead of crashing.
++     */
++    public static int getLineageInteger(Context context, int resId, int def) {
++        try {
++            return context.getResources().getInteger(resId);
++        } catch (Resources.NotFoundException e) {
++            return def;
++        }
++    }
++
++    public static boolean getLineageBoolean(Context context, int resId, boolean def) {
++        try {
++            return context.getResources().getBoolean(resId);
++        } catch (Resources.NotFoundException e) {
++            return def;
++        }
++    }
++
++    public static float getLineageFloat(Context context, int resId, float def) {
++        try {
++            return context.getResources().getFloat(resId);
++        } catch (Resources.NotFoundException e) {
++            return def;
++        }
++    }
++
+     /* returns whether the device has a centered display cutout or not. */
+     public static boolean hasCenteredCutout(Context context) {
+         Display display = context.getDisplay();
+@@ -69,13 +100,13 @@ public class DeviceUtils {
+     }
+ 
+     public static int getDeviceKeys(Context context) {
+-        return context.getResources().getInteger(
+-                org.lineageos.platform.internal.R.integer.config_deviceHardwareKeys);
++        return getLineageInteger(context,
++                org.lineageos.platform.internal.R.integer.config_deviceHardwareKeys, 64);
+     }
+ 
+     public static int getDeviceWakeKeys(Context context) {
+-        return context.getResources().getInteger(
+-                org.lineageos.platform.internal.R.integer.config_deviceHardwareWakeKeys);
++        return getLineageInteger(context,
++                org.lineageos.platform.internal.R.integer.config_deviceHardwareWakeKeys, 64);
+     }
+ 
+     /* returns whether the device has power key or not. */
+@@ -155,9 +186,9 @@ public class DeviceUtils {
+ 
+     /* returns whether the device supports button backlight adjusment or not. */
+     public static boolean hasButtonBacklightSupport(Context context) {
+-        final boolean buttonBrightnessControlSupported = context.getResources().getInteger(
++        final boolean buttonBrightnessControlSupported = getLineageInteger(context,
+                 org.lineageos.platform.internal.R.integer
+-                        .config_deviceSupportsButtonBrightnessControl) != 0;
++                        .config_deviceSupportsButtonBrightnessControl, 0) != 0;
+ 
+         // All hardware keys besides volume and camera can possibly have a backlight
+         return buttonBrightnessControlSupported
+@@ -167,8 +198,8 @@ public class DeviceUtils {
+ 
+     /* returns whether the device supports keyboard backlight adjusment or not. */
+     public static boolean hasKeyboardBacklightSupport(Context context) {
+-        return context.getResources().getInteger(org.lineageos.platform.internal.R.integer
+-                .config_deviceSupportsKeyboardBrightnessControl) != 0;
++        return getLineageInteger(context, org.lineageos.platform.internal.R.integer
++                .config_deviceSupportsKeyboardBrightnessControl, 0) != 0;
+     }
+ 
+     public static boolean deviceSupportsFlashLight(Context context) {
+diff --git a/src/com/crdroid/settings/utils/SystemUtils.kt b/src/com/crdroid/settings/utils/SystemUtils.kt
+index 56c7a44..101ea6f 100644
+--- a/src/com/crdroid/settings/utils/SystemUtils.kt
++++ b/src/com/crdroid/settings/utils/SystemUtils.kt
+@@ -48,7 +48,7 @@ object SystemUtils {
+         ).show()
+ 
+         Handler(Looper.getMainLooper()).postDelayed({
+-            Utils.restartSystemUI()
++            Utils.restartSystemUI(context)
+         }, 2000) // 2-second delay
+     }
+ } 

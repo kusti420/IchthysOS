@@ -1,0 +1,5 @@
+# nothing generated should live here; guard against accidents
+out/
+*.o
+*.class
+.DS_Store

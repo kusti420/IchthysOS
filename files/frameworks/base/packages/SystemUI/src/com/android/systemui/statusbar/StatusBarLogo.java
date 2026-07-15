@@ -1,0 +1,223 @@
+/**
+ * Copyright (C) 2017-2024 crDroid Android Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.systemui.statusbar;
+
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.content.res.Resources;
+import android.graphics.Color;
+import android.graphics.Rect;
+import android.provider.Settings;
+import android.util.AttributeSet;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+
+import com.android.systemui.Dependency;
+import com.android.systemui.plugins.DarkIconDispatcher;
+import com.android.systemui.plugins.DarkIconDispatcher.DarkReceiver;
+import com.android.systemui.tuner.TunerService;
+
+import java.util.ArrayList;
+
+/**
+ * Small custom logo shown in the status bar (crDroid "status bar logo" feature),
+ * adapted to A17. It is a self-contained {@link ImageView} that observes its
+ * settings via the {@link TunerService} ({@code system:} prefix) and resolves the
+ * selected logo drawable by name.
+ *
+ * <p>Position (left/right of the clock) is handled by re-parenting the view within
+ * the start-side status bar container it is anchored to. Tinting is driven by
+ * {@link DarkReceiver}; the host registers the view with the correct dispatcher.
+ *
+ * @hide
+ */
+public class StatusBarLogo extends ImageView implements TunerService.Tunable, DarkReceiver {
+
+    private static final int POSITION_LEFT = 0;
+    private static final int POSITION_RIGHT = 1;
+
+    private static final String STATUS_BAR_LOGO =
+            "system:" + Settings.System.STATUS_BAR_LOGO;
+    private static final String STATUS_BAR_LOGO_POSITION =
+            "system:" + Settings.System.STATUS_BAR_LOGO_POSITION;
+    private static final String STATUS_BAR_LOGO_STYLE =
+            "system:" + Settings.System.STATUS_BAR_LOGO_STYLE;
+
+    // Order must match crDroidSettings @array/statusbar_logo_drawables.
+    private static final String[] LOGO_DRAWABLES = {
+        "ic_crdroid_logo", "ic_android_logo", "ic_adidas", "ic_alien", "ic_apple_logo",
+        "ic_avengers", "ic_batman", "ic_batman_tdk", "ic_beats", "ic_biohazard",
+        "ic_blackberry", "ic_cannabis", "ic_emoticon_cool", "ic_emoticon_devil", "ic_fire",
+        "ic_heart", "ic_nike", "ic_pac_man", "ic_puma", "ic_rog",
+        "ic_spiderman", "ic_superman", "ic_windows", "ic_xbox", "ic_ghost",
+        "ic_ninja", "ic_robot", "ic_ironman", "ic_captain_america", "ic_flash",
+        "ic_tux_logo", "ic_ubuntu_logo", "ic_mint_logo"
+    };
+
+    private boolean mAttached;
+    // Guards against re-entrancy: re-parenting the view fires detach/attach, which must not
+    // re-register tunables or recurse back into addToContainer().
+    private boolean mInLayoutChange;
+    private boolean mEnabled;
+    private int mPosition = POSITION_LEFT;
+    private int mStyle;
+    private int mTint = Color.WHITE;
+
+    // The start-side container this logo lives in, and the clock it is positioned around.
+    private LinearLayout mAnchorContainer;
+    private View mClockView;
+
+    public StatusBarLogo(Context context) {
+        this(context, null);
+    }
+
+    public StatusBarLogo(Context context, AttributeSet attrs) {
+        this(context, attrs, 0);
+    }
+
+    public StatusBarLogo(Context context, AttributeSet attrs, int defStyle) {
+        super(context, attrs, defStyle);
+        setScaleType(ScaleType.CENTER_INSIDE);
+        setVisibility(View.GONE);
+    }
+
+    /**
+     * Anchors the logo into the given start-side container, positioned relative to
+     * {@code clockView}. Must be called before the view is attached to the window.
+     */
+    public void anchorTo(LinearLayout container, View clockView) {
+        mAnchorContainer = container;
+        mClockView = clockView;
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.MATCH_PARENT);
+        lp.gravity = Gravity.CENTER_VERTICAL;
+        final int pad = (int) (4 * getResources().getDisplayMetrics().density);
+        setPaddingRelative(pad, 0, pad, 0);
+        setLayoutParams(lp);
+        addToContainer();
+    }
+
+    private int computeTargetIndex() {
+        int clockIndex = mAnchorContainer.indexOfChild(mClockView);
+        if (clockIndex < 0) {
+            return mPosition == POSITION_LEFT ? 0 : mAnchorContainer.getChildCount();
+        }
+        return mPosition == POSITION_LEFT ? clockIndex : clockIndex + 1;
+    }
+
+    private void addToContainer() {
+        if (mAnchorContainer == null || mInLayoutChange) {
+            return;
+        }
+        final int current = mAnchorContainer.indexOfChild(this);
+        final int target = computeTargetIndex();
+        // Already at the right spot — do NOT remove/re-add, which would churn attach state
+        // and (during the initial tuning callback) recurse infinitely.
+        if (current == target) {
+            return;
+        }
+        mInLayoutChange = true;
+        try {
+            if (current >= 0) {
+                mAnchorContainer.removeView(this);
+            }
+            mAnchorContainer.addView(this, computeTargetIndex());
+        } finally {
+            mInLayoutChange = false;
+        }
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        // Ignore attach events caused by our own re-parenting.
+        if (mInLayoutChange || mAttached) {
+            return;
+        }
+        mAttached = true;
+        final TunerService tunerService = Dependency.get(TunerService.class);
+        // Register all keys in one call so the first (synchronous) callback runs after the
+        // view is fully set up.
+        tunerService.addTunable(this, STATUS_BAR_LOGO, STATUS_BAR_LOGO_POSITION,
+                STATUS_BAR_LOGO_STYLE);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        // Ignore detach events caused by our own re-parenting.
+        if (mInLayoutChange || !mAttached) {
+            return;
+        }
+        mAttached = false;
+        Dependency.get(TunerService.class).removeTunable(this);
+    }
+
+    @Override
+    public void onTuningChanged(String key, String newValue) {
+        switch (key) {
+            case STATUS_BAR_LOGO:
+                mEnabled = TunerService.parseIntegerSwitch(newValue, false);
+                updateLogo();
+                break;
+            case STATUS_BAR_LOGO_POSITION:
+                mPosition = TunerService.parseInteger(newValue, POSITION_LEFT);
+                addToContainer();
+                break;
+            case STATUS_BAR_LOGO_STYLE:
+                mStyle = TunerService.parseInteger(newValue, 0);
+                updateLogo();
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void updateLogo() {
+        if (!mEnabled) {
+            setVisibility(View.GONE);
+            setImageDrawable(null);
+            return;
+        }
+        int style = mStyle;
+        if (style < 0 || style >= LOGO_DRAWABLES.length) {
+            style = 0;
+        }
+        final Resources res = getResources();
+        final int resId = res.getIdentifier(
+                LOGO_DRAWABLES[style], "drawable", getContext().getPackageName());
+        if (resId == 0) {
+            setVisibility(View.GONE);
+            setImageDrawable(null);
+            return;
+        }
+        setImageResource(resId);
+        setImageTintList(ColorStateList.valueOf(mTint));
+        setVisibility(View.VISIBLE);
+    }
+
+    @Override
+    public void onDarkChanged(ArrayList<Rect> areas, float darkIntensity, int tint) {
+        mTint = DarkIconDispatcher.getTint(areas, this, tint);
+        if (mEnabled && getDrawable() != null) {
+            setImageTintList(ColorStateList.valueOf(mTint));
+        }
+    }
+}

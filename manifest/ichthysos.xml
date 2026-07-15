@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  IchthysOS local manifest (optional).
+  Drop this into  <AOSP>/.repo/local_manifests/  and run `repo sync` to fetch
+  crDroidSettings into the Settings app before running apply.sh (which will then
+  skip the clone). lineage-sdk and all other IchthysOS content come from this repo
+  via apply.sh, not from here.
+-->
+<manifest>
+  <remote name="crdroid" fetch="https://github.com/crdroidandroid" />
+
+  <!-- crDroid Settings, compiled into the AOSP Settings app. Pinned to the commit
+       IchthysOS was built against; the crDroidSettings.patch applies on top. -->
+  <project path="packages/apps/Settings/crDroidSettings"
+           name="android_packages_apps_crDroidSettings"
+           remote="crdroid"
+           revision="9b9cacc" />
+</manifest>

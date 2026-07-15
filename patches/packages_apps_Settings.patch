@@ -1,0 +1,118 @@
+diff --git a/Android.bp b/Android.bp
+index 98415d7522a..c97f78903c0 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -55,6 +55,9 @@ android_library {
+     srcs: [
+         "src/**/*.java",
+         "src/**/*.kt",
++        // Custom Options: crDroidSettings sources compiled into Settings.
++        "crDroidSettings/src/**/*.java",
++        "crDroidSettings/src/**/*.kt",
+     ],
+     exclude_srcs: [
+         "src/com/android/settings/biometrics/fingerprint2/lib/**/*.kt",
+@@ -65,6 +68,8 @@ android_library {
+         "res",
+         "res-export", // for external usage
+         "res-product",
++        // Custom Options: crDroidSettings resources merged into the Settings resource set.
++        "crDroidSettings/res",
+     ],
+     optional_uses_libs: ["com.android.extensions.appfunctions"],
+     static_libs: [
+@@ -121,6 +126,9 @@ android_library {
+         "Spa-search",
+         "SettingsInterfaceLib",
+ 
++        // Custom Options: crDroidSettings support (lineage-sdk preference widgets).
++        "LineagePreferenceLib",
++
+         // app function dependencies
+         "androidx.appsearch_appsearch",
+         "androidx.appsearch_appsearch-builtin-types",
+@@ -147,6 +155,8 @@ android_library {
+         "framework-virtualization.stubs.system",
+         "telephony-common",
+         "ims-common",
++        // Custom Options: lineage-sdk framework (LineageSettings, etc.) used by crDroidSettings.
++        "org.lineageos.platform",
+     ],
+     flags_packages: [
+         "accessibility_flags",
+diff --git a/res/xml/top_level_settings.xml b/res/xml/top_level_settings.xml
+index 93f4c9fa963..2797474a926 100644
+--- a/res/xml/top_level_settings.xml
++++ b/res/xml/top_level_settings.xml
+@@ -55,6 +55,16 @@
+         android:order="-120"
+         android:key="top_level_personalize_category"
+         android:layout="@layout/settingslib_expressive_untitled_preference_category">
++        <!-- Custom Options: crDroidSettings homepage entry. -->
++        <com.android.settings.widget.HomepagePreference
++            android:fragment="com.crdroid.settings.crDroidSettingsLayout"
++            android:icon="@drawable/ic_settings_cogs_filled"
++            android:key="top_level_crdroid"
++            android:order="-65"
++            android:title="@string/crdroid_settings_title"
++            android:summary="@string/crdroid_settings_summary"
++            settings:controller="com.crdroid.settings.TopLevelSettingsPreferenceController"/>
++
+         <com.android.settings.widget.HomepagePreference
+             android:fragment="com.android.settings.applications.AppDashboardFragment"
+             android:icon="@drawable/ic_apps_filled"
+diff --git a/res/xml/top_level_settings_expressive.xml b/res/xml/top_level_settings_expressive.xml
+index dc7afc722c7..b95a17d702e 100644
+--- a/res/xml/top_level_settings_expressive.xml
++++ b/res/xml/top_level_settings_expressive.xml
+@@ -51,6 +51,16 @@
+     <com.android.settingslib.widget.UntitledPreferenceCategory
+         android:order="-120"
+         android:key="top_level_personalize_category">
++        <!-- Custom Options: crDroidSettings homepage entry (expressive theme). -->
++        <com.android.settings.widget.HomepagePreference
++            android:fragment="com.crdroid.settings.crDroidSettingsLayout"
++            android:icon="@drawable/ic_settings_cogs_filled"
++            android:key="top_level_crdroid"
++            android:order="-65"
++            android:title="@string/crdroid_settings_title"
++            android:summary="@string/crdroid_settings_summary"
++            settings:controller="com.crdroid.settings.TopLevelSettingsPreferenceController"/>
++
+         <com.android.settings.widget.HomepagePreference
+             android:fragment="com.android.settings.applications.AppDashboardFragment"
+             android:icon="@drawable/ic_homepage_apps"
+diff --git a/res/xml/top_level_settings_expressive_desktop.xml b/res/xml/top_level_settings_expressive_desktop.xml
+index 16335e2de93..cb83647eb3a 100644
+--- a/res/xml/top_level_settings_expressive_desktop.xml
++++ b/res/xml/top_level_settings_expressive_desktop.xml
+@@ -65,6 +65,16 @@
+     <com.android.settingslib.widget.UntitledPreferenceCategory
+         android:order="-120"
+         android:key="top_level_personalize_category">
++        <!-- Custom Options: crDroidSettings homepage entry (expressive desktop theme). -->
++        <com.android.settings.widget.HomepagePreference
++            android:fragment="com.crdroid.settings.crDroidSettingsLayout"
++            android:icon="@drawable/ic_settings_cogs_filled"
++            android:key="top_level_crdroid"
++            android:order="-65"
++            android:title="@string/crdroid_settings_title"
++            android:summary="@string/crdroid_settings_summary"
++            settings:controller="com.crdroid.settings.TopLevelSettingsPreferenceController"/>
++
+         <com.android.settings.widget.HomepagePreference
+             android:fragment="com.android.settings.applications.AppDashboardFragment"
+             android:icon="@drawable/ic_homepage_apps"
+diff --git a/src/com/android/settings/core/gateway/SettingsGateway.java b/src/com/android/settings/core/gateway/SettingsGateway.java
+index 2a05a30620c..d173f7987ec 100644
+--- a/src/com/android/settings/core/gateway/SettingsGateway.java
++++ b/src/com/android/settings/core/gateway/SettingsGateway.java
+@@ -432,6 +432,8 @@ public class SettingsGateway {
+             SummarizationPreferenceFragment.class.getName(),
+             SafetyCenterFragment.class.getName(),
+             SafetyCenterQsFragment.class.getName(),
++            // Custom Options: allow the crDroidSettings homepage entry to launch.
++            com.crdroid.settings.crDroidSettingsLayout.class.getName(),
+     };
+ 
+     public static final String[] SETTINGS_FOR_RESTRICTED = {

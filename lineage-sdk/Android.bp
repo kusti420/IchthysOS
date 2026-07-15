@@ -1,0 +1,138 @@
+//
+// SPDX-FileCopyrightText: The LineageOS Project
+// SPDX-License-Identifier: Apache-2.0
+//
+
+android_app {
+    name: "org.lineageos.platform-res",
+    use_resource_processor: false,
+    // Custom Options forward-port (A17): use platform_apis so AAPT2 links against framework-res
+    // and can resolve android:* attributes. On A16 core_platform tolerated the missing include;
+    // A17's stricter aapt2 requires the framework on the include path.
+    platform_apis: true,
+    certificate: "platform",
+
+    manifest: "lineage/res/AndroidManifest.xml",
+
+    // Disable dexpreopt and verify_uses_libraries check as the app
+    // contains no Java code to be dexpreopted.
+    enforce_uses_libs: false,
+    dex_preopt: {
+        enabled: false,
+    },
+
+    // Soong special-cases org.lineageos.platform-res to install this alongside
+    // the libraries at /system_ext/framework/org.lineageos.platform-res.apk.
+
+    aaptflags: [
+        "--private-symbols",
+        "org.lineageos.platform.internal",
+
+        // Framework doesn't need versioning since it IS the platform.
+        "--no-auto-version",
+
+        // Allow overlay to add resource
+        "--auto-add-overlay",
+
+        // Tell aapt to create "extending (non-application)" resource IDs,
+        // since these resources will be used by many apps.
+        "--allow-reserved-package-id",
+        // Use id 0x3f (one less than app id).
+        "--package-id",
+        "63",
+    ],
+
+    resource_dirs: [
+        "lineage/res/res",
+    ],
+
+    // Create package-export.apk, which other packages can use to get
+    // PRODUCT-agnostic resource data like IDs and type definitions.
+    export_package_resources: true,
+}
+
+// The LineageOS Platform Framework Library
+// ============================================================
+
+filegroup {
+    name: "lineage-sdk-sources",
+    srcs: [
+        "sdk/src/java/lineageos/**/*.java",
+        "sdk/src/java/lineageos/**/I*.aidl",
+    ],
+}
+
+filegroup {
+    name: "lineage-sdk-internal-sources",
+    srcs: [
+        "sdk/src/java/org/lineageos/internal/**/*.java",
+        "sdk/src/java/org/lineageos/internal/**/I*.aidl",
+    ],
+}
+
+filegroup {
+    name: "lineage-library-sources",
+    srcs: ["lineage/lib/main/java/**/*.java"],
+    // Custom Options forward-port: exclude the charging-control / health subsystem, which binds
+    // directly to the vendor.lineage.health HAL that does not exist on Cuttlefish / GSI.
+    exclude_srcs: [
+        "lineage/lib/main/java/org/lineageos/platform/internal/health/*.java",
+        "lineage/lib/main/java/org/lineageos/platform/internal/health/ccprovider/*.java",
+    ],
+}
+
+java_defaults {
+    name: "lineage-sdk-defaults",
+
+    // Include aidl files from lineageos.app namespace as well as internal src aidl files
+    aidl: {
+        local_include_dirs: ["sdk/src/java"],
+    },
+
+    srcs: [
+        ":lineage-sdk-internal-sources",
+        ":lineage-sdk-sources",
+        // For the generated R.java and Manifest.java
+        ":org.lineageos.platform-res{.aapt.srcjar}",
+    ],
+
+    // Custom Options forward-port: the vendor.lineage.{health,livedisplay,touch} HAL bindings were
+    // removed (hardware features unavailable on Cuttlefish / GSI); no static_libs are needed.
+}
+
+java_library {
+    name: "org.lineageos.platform",
+    defaults: ["lineage-sdk-defaults"],
+    installable: true,
+    sdk_version: "core_platform",
+    // Custom Options: install to /system_ext/framework, matching LineageSettingsProvider.
+    system_ext_specific: true,
+    required: ["org.lineageos.platform.xml"],
+    // Custom Options: declared as a <uses-library> for apps like SystemUI (dexpreopt CLC).
+    provides_uses_lib: "org.lineageos.platform",
+
+    libs: [
+        "framework",
+        "services",
+    ],
+
+    srcs: [
+        ":lineage-library-sources",
+    ],
+}
+
+// Shared-library declaration so apps can <uses-library> org.lineageos.platform.
+prebuilt_etc {
+    name: "org.lineageos.platform.xml",
+    system_ext_specific: true,
+    sub_dir: "permissions",
+    src: "org.lineageos.platform.xml",
+}
+
+// Full target for use by platform apps
+// ============================================================
+
+java_library {
+    name: "org.lineageos.platform.internal",
+    defaults: ["lineage-sdk-defaults"],
+}
