@@ -445,6 +445,12 @@ public class LineageDatabaseHelper extends SQLiteOpenHelper{
 
             loadBooleanSetting(stmt, LineageSettings.Secure.QS_SHOW_BRIGHTNESS_SLIDER,
                     R.bool.def_qs_show_brightness_slider);
+
+            // IchthysOS: default the power-menu advanced restart options (Recovery,
+            // Bootloader, ...) to ON, so a long-press on Restart can boot straight into
+            // recovery out of the box.
+            loadBooleanSetting(stmt, LineageSettings.Secure.ADVANCED_REBOOT,
+                    R.bool.def_advanced_reboot);
         } finally {
             if (stmt != null) stmt.close();
         }

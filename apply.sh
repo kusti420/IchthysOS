@@ -49,6 +49,7 @@ apply_patch() {  # $1=subdir  $2=patch
 apply_patch frameworks/base                       frameworks_base.patch
 apply_patch packages/apps/Settings                packages_apps_Settings.patch
 apply_patch device/google/cuttlefish              device_google_cuttlefish.patch
+apply_patch vendor/lineage                        vendor_lineage.patch
 apply_patch packages/apps/Settings/crDroidSettings crDroidSettings.patch
 
 say "Done. Now:  source build/envsetup.sh && lunch aosp_cf_x86_64_phone && m"

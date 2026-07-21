@@ -76,4 +76,7 @@
     <!-- Default for Settings.Global.DISABLE_WINDOW_BLURS -->
     <integer name="def_disable_window_blurs">0</integer>
 
+    <!-- IchthysOS: enable power-menu advanced restart (Recovery/Bootloader) by default -->
+    <bool name="def_advanced_reboot">true</bool>
+
 </resources>

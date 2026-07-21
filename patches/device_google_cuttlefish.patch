@@ -30,3 +30,26 @@ index 354c49e7d..d3aa9ca19 100644
  # MotionContext HAL
  PRODUCT_PACKAGES += \
      android.hardware.motioncontext-service.default
+diff --git a/vsoc_x86_64/phone/aosp_cf.mk b/vsoc_x86_64/phone/aosp_cf.mk
+index 0c137c7f3..9368ebf30 100644
+--- a/vsoc_x86_64/phone/aosp_cf.mk
++++ b/vsoc_x86_64/phone/aosp_cf.mk
+@@ -81,3 +81,18 @@ endif # aosp_cf_x86_64_phone aosp_cf_x86_64_foldable
+ ifeq ($(TARGET_PRODUCT),aosp_cf_x86_64_phone)
+ PRODUCT_SOONG_ONLY := $(RELEASE_SOONG_ONLY_CUTTLEFISH)
+ endif
++
++# IchthysOS: the a52sxq bringup synced vendor/qcom/opensource/interfaces into this shared
++# tree. Those modules live in the DEFAULT soong namespace and import QTI interfaces
++# (vendor.qti.hardware.display.config/mapper/...) defined in QCOM namespaces. Soong analyses
++# default-namespace modules for every product, so this Cuttlefish build fails those imports
++# unless the QCOM display namespaces are registered. Register them (parse-only; nothing QCOM
++# is installed into the image unless referenced) so shared SystemUI/framework work can be
++# built and tested on Cuttlefish. Guarded by $(wildcard): on a clean Cuttlefish tree (no
++# a52sxq QCOM repos synced) these paths don't exist and registering them is skipped, so this
++# is a no-op there and only kicks in when the QCOM interfaces are actually present.
++ifneq ($(wildcard vendor/qcom/opensource/commonsys-intf/display),)
++PRODUCT_SOONG_NAMESPACES += \
++    vendor/qcom/opensource/commonsys-intf/display \
++    vendor/qcom/opensource/display
++endif
