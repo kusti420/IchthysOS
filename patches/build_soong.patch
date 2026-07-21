@@ -1,0 +1,33 @@
+diff --git a/java/aar.go b/java/aar.go
+index 3a67546ec4..009a6302c5 100644
+--- a/java/aar.go
++++ b/java/aar.go
+@@ -437,10 +437,13 @@ func (a *aapt) aapt2Flags(ctx android.ModuleContext, sdkContext android.SdkConte
+ }
+ 
+ func (a *aapt) deps(ctx android.BottomUpMutatorContext, sdkDep sdkDep) {
+-	if sdkDep.frameworkResModule != "" {
++	if sdkDep.frameworkResModule != "" && ctx.ModuleName() != "framework-res" {
+ 		ctx.AddVariationDependencies(nil, frameworkResTag, sdkDep.frameworkResModule)
+ 	}
+-	if sdkDep.lineageResModule != "" {
++	// IchthysOS/AOSP-17: org.lineageos.platform-res is built with platform_apis (SdkPrivate),
++	// which sets lineageResModule to itself; guard against the self-dependency (mirrors the
++	// framework-res guard above).
++	if sdkDep.lineageResModule != "" && ctx.ModuleName() != "org.lineageos.platform-res" {
+ 		ctx.AddVariationDependencies(nil, lineageResTag, sdkDep.lineageResModule)
+ 	}
+ }
+diff --git a/scripts/gen_build_prop.py b/scripts/gen_build_prop.py
+index e7ef5906d6..f0fd87320c 100644
+--- a/scripts/gen_build_prop.py
++++ b/scripts/gen_build_prop.py
+@@ -449,7 +449,7 @@ def append_additional_vendor_props(args):
+   if config["RecoveryDefaultRotation"]:
+     props.append(f"ro.minui.default_rotation={config['RecoveryDefaultRotation']}")
+ 
+-  if config["RecoveryDefaultTouchRotation"]:
++  if config.get("RecoveryDefaultTouchRotation"):
+     props.append(f"ro.minui.default_touch_rotation={config['RecoveryDefaultTouchRotation']}")
+ 
+   if config["RecoveryOverscanPercent"]:

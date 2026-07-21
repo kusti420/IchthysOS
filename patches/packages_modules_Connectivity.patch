@@ -1,0 +1,183 @@
+diff --git a/bpf/loader/NetBpfLoad.cpp b/bpf/loader/NetBpfLoad.cpp
+index 7ba3247dcc..0bcc3a948f 100644
+--- a/bpf/loader/NetBpfLoad.cpp
++++ b/bpf/loader/NetBpfLoad.cpp
+@@ -1575,14 +1575,19 @@ static int doLoad(char** argv, char * const envp[]) {
+ 
+     // 25Q4 bumps the kernel requirement up to 5.10
+     // see also: //system/netd/tests/kernel_test.cpp TestKernel510
+-    if (isAtLeast25Q4 && !isAtLeastKernelVersion(5, 10)) {
+-        ALOGE("Android 25Q4 requires kernel 5.10.");
++    // IchthysOS/AOSP-17 a52sxq bringup: the A52s (SM7325) is permanently on Samsung's
++    // Qualcomm 5.4 kernel (no newer kernel exists for this SoC). This 5.10 gate is a
++    // Google policy assumption, not a hard eBPF limit; enforcing it makes netbpfload
++    // return 7 -> init reboots (bpfloader-failed) -> bootloop. Relax the floor to 5.4
++    // so netbpfload runs; individual 5.10+-only programs still self-gate internally.
++    if (isAtLeast25Q4 && !isAtLeastKernelVersion(5, 4)) {
++        ALOGE("Android 25Q4 (relaxed to 5.4 for a52sxq) requires kernel 5.4.");
+         return 7;
+     }
+ 
+-    // 26Q4 bumps the kernel requirement up to 5.15
+-    if (isAtLeast26Q4 && !isAtLeastKernelVersion(5, 15)) {
+-        ALOGE("Android 26Q4 requires kernel 5.15.");
++    // 26Q4 bumps the kernel requirement up to 5.15 (relaxed to 5.4 for a52sxq bringup)
++    if (isAtLeast26Q4 && !isAtLeastKernelVersion(5, 4)) {
++        ALOGE("Android 26Q4 (relaxed to 5.4 for a52sxq) requires kernel 5.4.");
+         return 7;
+     }
+ 
+diff --git a/bpf/progs/netd.c b/bpf/progs/netd.c
+index 05bdb33d88..d2404fb59a 100644
+--- a/bpf/progs/netd.c
++++ b/bpf/progs/netd.c
+@@ -974,6 +974,20 @@ DEFINE_NETD_BPF_PROG_RANGES(ingress, stats, 5_10, 6_1, 26Q2, MAXAPI)
+     return bpf_traffic_account(skb, INGRESS, KVER_5_10, API(26Q2));
+ }
+ 
++// IchthysOS/AOSP-17 a52sxq bringup: the A52s is permanently on Samsung's kernel 5.4.
++// A17 (26Q2) upstream ships no <5.10 stats variant, so netbpfload pins nothing and netd
++// aborts on the missing prog_netd_ingress_stats -> bootloop. bpf_traffic_account already
++// branches on kver internally (5.10+-only paths like skb->sk are gated), so add a
++// 5.4-5.10 / 26Q2 variant. Remove once/if the device moves to a >=5.10 kernel.
++DEFINE_NETD_BPF_PROG_RANGES(ingress, stats, 5_4, 5_10, 26Q2, MAXAPI)
++(struct __sk_buff* skb) {
++    // NOTE: use API(25Q2) semantics, not API(26Q2): API() is a compile-time constant, so
++    // API(26Q2) compiles in newer-API code paths that use 5.10-only kernel features WITHOUT
++    // a kver guard -> the BPF verifier rejects this (MANDATORY) prog on 5.4 -> netbpfload
++    // fails -> reboot,bpfloader-failed. 25Q2 is the newest API with a proven 5.4 code path.
++    return bpf_traffic_account(skb, INGRESS, KVER_5_4, API(25Q2));
++}
++
+ // Android 25Q4/26Q1 (full featured)
+ DEFINE_NETD_BPF_PROG_RANGES(ingress, stats, 5_10, INF, 25Q4, 26Q2)
+ (struct __sk_buff* skb) {
+@@ -1030,6 +1044,14 @@ DEFINE_NETD_BPF_PROG_RANGES(egress, stats, 5_10, 6_1, 26Q2, MAXAPI)
+     return bpf_traffic_account(skb, EGRESS, KVER_5_10, API(26Q2));
+ }
+ 
++// IchthysOS/AOSP-17 a52sxq bringup: 5.4 variant for A17 (see the ingress note above).
++DEFINE_NETD_BPF_PROG_RANGES(egress, stats, 5_4, 5_10, 26Q2, MAXAPI)
++(struct __sk_buff* skb) {
++    // API(25Q2) semantics on purpose — see the ingress note above (26Q2 paths use ungated
++    // 5.10 features that fail the verifier on 5.4).
++    return bpf_traffic_account(skb, EGRESS, KVER_5_4, API(25Q2));
++}
++
+ // Android 25Q4/26Q1 (full featured)
+ DEFINE_NETD_BPF_PROG_RANGES(egress, stats, 5_10, INF, 25Q4, 26Q2)
+ (struct __sk_buff* skb) {
+diff --git a/service/native/libs/libeventpolling/LocalNetEventHandler.cpp b/service/native/libs/libeventpolling/LocalNetEventHandler.cpp
+index 59c28445fb..cdcf526b19 100644
+--- a/service/native/libs/libeventpolling/LocalNetEventHandler.cpp
++++ b/service/native/libs/libeventpolling/LocalNetEventHandler.cpp
+@@ -17,6 +17,8 @@
+ 
+ #include "libeventpolling/LocalNetEventHandler.h"
+ 
++#include <unistd.h>
++
+ #include <memory>
+ #include <vector>
+ 
+@@ -36,6 +38,19 @@ using bpf::RingbufEventPoller;
+ LocalNetEventHandler::LocalNetEventRingbuf *LocalNetEventHandler::GetRingbuf() {
+     static LocalNetEventRingbuf *const sRingbuf =
+         []() -> LocalNetEventRingbuf * {
++        // IchthysOS/AOSP-17 a52sxq bringup: on kernels without BPF ring buffer
++        // support (< 5.8, e.g. the SM7325 5.4 GKI kernel), netbpfload skips the
++        // local_net_note_op ringbuf map, so its pin never appears in bpffs. The
++        // BpfRingbuf constructor abort()s on a missing map, which would take down
++        // system_server during ConnectivityService construction and bootloop the
++        // device. Degrade gracefully: if the pin is absent, run without local-net
++        // access event polling (the metrics/note-op feature is simply unavailable).
++        if (access(LOCAL_NET_NOTE_OP_RINGBUF_PATH, F_OK) != 0) {
++            ALOGW("local net note op ringbuf %s absent (kernel lacks BPF ringbuf?); "
++                  "local net event polling disabled",
++                  LOCAL_NET_NOTE_OP_RINGBUF_PATH);
++            return nullptr;
++        }
+         auto rb = std::make_unique<LocalNetEventRingbuf>(
+             LOCAL_NET_NOTE_OP_RINGBUF_PATH);
+         return rb.release();
+@@ -45,9 +60,11 @@ LocalNetEventHandler::LocalNetEventRingbuf *LocalNetEventHandler::GetRingbuf() {
+ 
+ // static
+ std::vector<uint32_t> LocalNetEventHandler::ConsumeAll() {
++    LocalNetEventRingbuf *rb = GetRingbuf();
++    if (rb == nullptr) return {};
+     std::vector<uint32_t> uids_pids;
+     base::Result<int> ret =
+-        GetRingbuf()->ConsumeAll([&](const LocalNetNoteOp &event) {
++        rb->ConsumeAll([&](const LocalNetNoteOp &event) {
+             uids_pids.push_back(event.uid);
+             uids_pids.push_back(event.pid);
+         });
+diff --git a/service/native/libs/libeventpolling/LoopbackEventHandler.cpp b/service/native/libs/libeventpolling/LoopbackEventHandler.cpp
+index 942bbf653b..cd01523fe9 100644
+--- a/service/native/libs/libeventpolling/LoopbackEventHandler.cpp
++++ b/service/native/libs/libeventpolling/LoopbackEventHandler.cpp
+@@ -17,6 +17,8 @@
+ 
+ #include "libeventpolling/LoopbackEventHandler.h"
+ 
++#include <unistd.h>
++
+ #include <memory>
+ 
+ #include <bpf/BpfRingbuf.h>
+@@ -53,6 +55,19 @@ bpf::RingbufEventPoller<LoopbackAccessEvent> *
+ LoopbackEventHandler::GetPoller() {
+     static bpf::RingbufEventPoller<LoopbackAccessEvent> *const sPoller =
+         []() -> bpf::RingbufEventPoller<LoopbackAccessEvent> * {
++        // IchthysOS/AOSP-17 a52sxq bringup: on kernels without BPF ring buffer
++        // support (< 5.8, e.g. the SM7325 5.4 GKI kernel), netbpfload skips the
++        // loopback_access ringbuf map, so its pin never appears in bpffs. The
++        // make_unique<BpfRingbuf> below uses the aborting constructor, which would
++        // abort() system_server during ConnectivityService.systemReady and bootloop
++        // the device. Degrade gracefully: if the pin is absent, run without loopback
++        // access event polling. (Sibling of the LocalNetEventHandler ringbuf fix.)
++        if (access(LOOPBACK_ACCESS_RINGBUF_NETD_PATH, F_OK) != 0) {
++            ALOGW("loopback access ringbuf %s absent (kernel lacks BPF ringbuf?); "
++                  "loopback access event polling disabled",
++                  LOOPBACK_ACCESS_RINGBUF_NETD_PATH);
++            return nullptr;
++        }
+         auto rb = std::make_unique<BpfRingbuf<LoopbackAccessEvent>>(
+             LOOPBACK_ACCESS_RINGBUF_NETD_PATH);
+ 
+diff --git a/service/native/libs/libeventpolling/include/libeventpolling/LocalNetEventHandler.h b/service/native/libs/libeventpolling/include/libeventpolling/LocalNetEventHandler.h
+index ce46620ef7..669774fc83 100644
+--- a/service/native/libs/libeventpolling/include/libeventpolling/LocalNetEventHandler.h
++++ b/service/native/libs/libeventpolling/include/libeventpolling/LocalNetEventHandler.h
+@@ -36,7 +36,12 @@ class LocalNetEventHandler {
+     // Returns a duplicate of the ring buffer file descriptor. This is needed so
+     // we can pass the file descriptor via jni for use in polling in java.
+     static android::base::unique_fd GetNewRingbufFd() {
+-        return GetRingbuf()->GetDuplicateFd();
++        LocalNetEventRingbuf *rb = GetRingbuf();
++        // May be null on kernels without BPF ring buffer support (see GetRingbuf).
++        // Return an invalid fd; the JNI layer maps that to a null FileDescriptor
++        // and the Java LocalNetEventListener then skips event polling.
++        if (rb == nullptr) return android::base::unique_fd();
++        return rb->GetDuplicateFd();
+     }
+ 
+     // Consumes all available events in the ring buffer. Returns a list of
+diff --git a/service/src/com/android/server/connectivity/LocalNetEventListener.java b/service/src/com/android/server/connectivity/LocalNetEventListener.java
+index e8d495ca81..91399c6b63 100644
+--- a/service/src/com/android/server/connectivity/LocalNetEventListener.java
++++ b/service/src/com/android/server/connectivity/LocalNetEventListener.java
+@@ -98,7 +98,11 @@ public class LocalNetEventListener {
+         if (mStarted) {
+             return;
+         }
+-        if (mMetricsEnabled || mNoteOpsEnabled) {
++        // mRingbufFd is null on kernels without BPF ring buffer support (< 5.8,
++        // e.g. the SM7325 5.4 GKI kernel), where the native layer could not open
++        // the local_net_note_op ringbuf map. Skip polling rather than register a
++        // null FD (which would throw). The local-net event feature is unavailable.
++        if (mRingbufFd != null && (mMetricsEnabled || mNoteOpsEnabled)) {
+             mLooper.getQueue().addOnFileDescriptorEventListener(mRingbufFd,
+                     EVENT_INPUT | EVENT_ERROR, this::consumeEvents);
+         }

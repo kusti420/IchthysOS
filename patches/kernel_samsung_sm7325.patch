@@ -1,0 +1,47 @@
+diff --git a/arch/arm64/configs/vendor/lineage-a52sxq_defconfig b/arch/arm64/configs/vendor/lineage-a52sxq_defconfig
+index 2e2efab439ae..59983ac4633b 100755
+--- a/arch/arm64/configs/vendor/lineage-a52sxq_defconfig
++++ b/arch/arm64/configs/vendor/lineage-a52sxq_defconfig
+@@ -7140,7 +7140,10 @@ CONFIG_DEBUG_INFO=y
+ # CONFIG_DEBUG_INFO_REDUCED is not set
+ # CONFIG_DEBUG_INFO_SPLIT is not set
+ CONFIG_DEBUG_INFO_DWARF4=y
+-# CONFIG_DEBUG_INFO_BTF is not set
++# IchthysOS/AOSP-17 a52sxq bringup: the A17 netbpfload/bpfloader REQUIRES kernel BTF
++# to load its BPF programs; without it bpfloader exits and init reboots
++# (reboot reason 'bpfloader-failed') -> bootloop. Enable BTF gen (pahole available).
++CONFIG_DEBUG_INFO_BTF=y
+ # CONFIG_GDB_SCRIPTS is not set
+ # CONFIG_ENABLE_MUST_CHECK is not set
+ CONFIG_FRAME_WARN=2048
+diff --git a/security/selinux/hooks.c b/security/selinux/hooks.c
+index 227445aac700..e9edac571929 100755
+--- a/security/selinux/hooks.c
++++ b/security/selinux/hooks.c
+@@ -7220,7 +7220,10 @@ static __init int selinux_init(void)
+ 	pr_info("SELinux:  Initializing.\n");
+ 
+ 	memset(&selinux_state, 0, sizeof(selinux_state));
+-	enforcing_set(&selinux_state, selinux_enforcing_boot);
++	/* IchthysOS/AOSP-17 a52sxq bringup: the Samsung bootloader ignores boot.img
++	 * BOARD_KERNEL_CMDLINE, so androidboot.selinux=permissive / enforcing=0 never
++	 * reach the kernel. Force SELinux permissive at init. Revert once policy done. */
++	enforcing_set(&selinux_state, 0);
+ 	selinux_state.checkreqprot = selinux_checkreqprot_boot;
+ 	selinux_ss_init(&selinux_state.ss);
+ 	selinux_avc_init(&selinux_state.avc);
+diff --git a/security/selinux/selinuxfs.c b/security/selinux/selinuxfs.c
+index 3725407c0e43..90cbc93a0a42 100755
+--- a/security/selinux/selinuxfs.c
++++ b/security/selinux/selinuxfs.c
+@@ -157,6 +157,10 @@ static ssize_t sel_write_enforce(struct file *file, const char __user *buf,
+ 		goto out;
+ 
+ 	new_value = !!new_value;
++	/* IchthysOS/AOSP-17 a52sxq bringup: clamp all setenforce writes to permissive so
++	 * userspace init (which setenforce(1)s after loading policy) can't re-enable
++	 * enforcing. Pairs with the forced-permissive in selinux_init(). Revert once done. */
++	new_value = 0;
+ 	old_value = enforcing_enabled(state);
+ 
+ 	// [ SEC_SELINUX_PORTING_COMMON

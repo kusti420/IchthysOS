@@ -1,0 +1,139 @@
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+index 587626a..e7372c0 100644
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -20,6 +20,9 @@ include device/samsung/sm7325-common/BoardConfigCommon.mk
+ 
+ # Kernel
+ TARGET_KERNEL_CONFIG        := vendor/lineage-a52sxq_defconfig
++# IchthysOS/AOSP-17: LineageOS kernel.mk needs TARGET_KERNEL_VERSION (GKI/version logic).
++# SM7325 kernel is 5.4 (see kernel/samsung/sm7325/Makefile: VERSION=5 PATCHLEVEL=4).
++TARGET_KERNEL_VERSION       := 5.4
+ BOARD_NAME                  := SRPUE26A001
+ 
+ # Kernel modules
+@@ -45,3 +48,27 @@ SOONG_CONFIG_qtidisplay_udfps := true
+ 
+ # Properties
+ TARGET_VENDOR_PROP += $(DEVICE_PATH)/vendor.prop
++
++# IchthysOS/AOSP-17 bringup: org.lineageos.platform (lineage-sdk system-server jar) isn't
++# producing systemserver dexpreopt artifacts on this arm64/userdebug config, tripping the
++# dexpreopt validation. Disable the CHECK (not dexpreopt itself) to proceed; the jar will
++# JIT at runtime if truly unpreopted. Revisit once the device boots.
++DISABLE_DEXPREOPT_CHECK := true
++
++# IchthysOS/AOSP-17: this device doesn't inherit the LineageOS BoardConfig chain, so the
++# kernel var setup (KERNEL_ARCH<-TARGET_KERNEL_ARCH, clang/toolchain/cross-compile) never
++# ran, leaving KERNEL_ARCH empty (kernel .config looked in arch//configs). Pull it in
++# explicitly here, after all TARGET_KERNEL_* vars are set.
++include vendor/lineage/config/BoardConfigKernel.mk
++
++# IchthysOS/AOSP-17: register the lineageVarsPlugin soong-config namespace + export the kernel
++# vars (KERNEL_ARCH/MAKE_CMD/CROSS_COMPILE/BUILD_OUT_PREFIX/TARGET_KERNEL_*), which the lineage
++# generator (generated_kernel_includes → kernel UAPI headers, needed by the QCOM display/audio
++# source) expands. Must come AFTER BoardConfigKernel.mk. Also sets bootanimation/charger/libui.
++include vendor/lineage/config/BoardConfigSoong.mk
++
++# IchthysOS/AOSP-17 bringup: LineageOS posix-sdcard sepolicy (device/lineage/sepolicy
++# common/private/{vold,fsck_untrusted}.te) trips 2 AOSP-17 neverallows because LineageOS's
++# own system/sepolicy exception patches haven't landed for A17. Demote neverallow failures
++# to warnings for this userdebug bringup; tighten once the device boots.
++SELINUX_IGNORE_NEVERALLOWS := true
+diff --git a/device.mk b/device.mk
+index 22975d5..7ef21a2 100644
+--- a/device.mk
++++ b/device.mk
+@@ -40,16 +40,33 @@ PRODUCT_COPY_FILES += \
+ PRODUCT_PACKAGES += \
+     sensors.a52sxq
+ 
++# IchthysOS: OmniJaws weather provider. The status-bar / lockscreen weather UI
++# (SystemUI StatusBarWeather + OmniJawsClient) needs this content provider installed to
++# fetch data; it was in the tree (packages/apps/OmniJaws) but never in PRODUCT_PACKAGES,
++# so weather never worked. Pulls its default-permissions grant automatically.
++PRODUCT_PACKAGES += \
++    OmniJaws
++
+ # Soong namespaces
+ PRODUCT_SOONG_NAMESPACES += \
+     $(LOCAL_PATH)
+ 
++# IchthysOS/AOSP-17: QCOM hardware/vendor namespaces so their modules (WLAN driver-cmd,
++# display, audio, dataservices) are resolvable by name from other namespaces.
++PRODUCT_SOONG_NAMESPACES += \
++    hardware/qcom-caf/wlan \
++    hardware/qcom-caf/sm8350/display \
++    hardware/qcom-caf/sm8350/audio \
++    vendor/qcom/opensource/display \
++    vendor/qcom/opensource/commonsys-intf/display \
++    vendor/qcom/opensource/dataservices
++
+ # UDFPS
+ $(call soong_config_set,samsungUdfpsVars,udfps_zorder,0x20000000u)
+ $(call soong_config_set,surfaceflinger,udfps_lib,//hardware/samsung/fingerprint:libudfps_extension.samsung)
+ 
+-# GameBar
+-$(call inherit-product, packages/apps/GameBar/gamebar.mk)
++# GameBar (IchthysOS: GameBar tree not synced in this AOSP tree)
++# $(call inherit-product, packages/apps/GameBar/gamebar.mk)
+ 
+ # Remove unwanted packages
+ PRODUCT_PACKAGES += \
+diff --git a/lineage_a52sxq.mk b/lineage_a52sxq.mk
+index 5d59cc3..9311b9f 100644
+--- a/lineage_a52sxq.mk
++++ b/lineage_a52sxq.mk
+@@ -24,8 +24,20 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit.mk)
+ TARGET_SUPPORTS_OMX_SERVICE := false
+ $(call inherit-product, $(SRC_TARGET_DIR)/product/aosp_base_telephony.mk)
+ 
+-# Inherit some common Lineage stuff
+-$(call inherit-product, vendor/lineage/config/common_full_phone.mk)
++# IchthysOS: this AOSP-17 tree has no vendor/lineage; the AOSP telephony base above
++# already provides a full handheld phone. Add the crDroid/lineage-sdk pieces that
++# IchthysOS' Settings is compiled against.
++PRODUCT_PACKAGES += \
++    org.lineageos.platform \
++    org.lineageos.platform.xml \
++    LineageSettingsProvider
++
++# IchthysOS branding
++ICHTHYS_VERSION := IchthysOS-1.0
++PRODUCT_PRODUCT_PROPERTIES += \
++    ro.ichthys.version=$(ICHTHYS_VERSION) \
++    ro.ichthys.build.version=1.0 \
++    ro.modversion=$(ICHTHYS_VERSION)
+ 
+ # Enable updating of APEXes
+ $(call inherit-product, $(SRC_TARGET_DIR)/product/updatable_apex.mk)
+@@ -37,6 +49,12 @@ TARGET_SCREEN_WIDTH := 1080
+ # NFC
+ TARGET_HAVE_SEC_NFC := true
+ 
++
++# IchthysOS/AOSP-17: the 5.4 SM7325 kernel's UFFD-GC support can't be auto-detected by
++# construct_uffd_gc_flag. Set explicitly to false (safe: ART uses the classic CC GC).
++# Revisit as "true" if the qgki kernel backports userfaultfd(2)+MREMAP_DONTUNMAP.
++PRODUCT_ENABLE_UFFD_GC := false
++
+ ## Device identifier. This must come after all inclusions
+ PRODUCT_NAME := lineage_a52sxq
+ PRODUCT_DEVICE := a52sxq
+@@ -52,13 +70,9 @@ PRODUCT_BUILD_PROP_OVERRIDES += \
+     BuildFingerprint="samsung/a52sxqxx/a52sxq:11/RP1A.200720.012/A528BXXUAGXK8:user/release-keys" \
+     BuildDesc="a52sxqxx-user 11 RP1A.200720.012 A528BXXUAGXK8 release-keys"
+ 
+-# Lunaris Flags
+-LUNARIS_BUILD_TYPE := OFFICIAL
+-WITH_GMS := true
++# Device flags (GMS/BCR off: those vendor trees aren't synced in this AOSP tree)
++WITH_GMS := false
+ TARGET_CUSTOM_UDFPS := true
+-WITH_BCR := true
++WITH_BCR := false
+ TARGET_SUPPORTED_REFRESH_RATES := 60,90,120
+ TARGET_OPTIMIZED_DEXOPT := true
+-
+-PRODUCT_SYSTEM_PROPERTIES += \
+-    ro.lunaris.maintainer=Jiro

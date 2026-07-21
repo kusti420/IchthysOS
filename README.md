@@ -1,3 +1,21 @@
+# IchthysOS — a52sxq branch (Samsung Galaxy A52s 5G)
+
+> **This branch targets the physical Samsung Galaxy A52s 5G (`a52sxq`, SM7325/"yupik"),
+> product `lineage_a52sxq`.** It is a superset of the Cuttlefish `main` branch: it carries
+> the same shared framework/SystemUI/Settings customizations **plus** the full device
+> bring-up (Samsung/QCOM device trees, 5.4 kernel, keymint/bpf/netd/libion/USB-gadget-HAL
+> boot fixes, sepolicy, etc.). The Cuttlefish-only overlay lives on `main`.
+>
+> Extra vs `main`: `manifest/a52sxq.xml` (device/kernel/vendor/QCOM repos), and patches for
+> the samsung device trees, kernel, hardware/qcom-caf, vendor/samsung, packages/modules/
+> Connectivity, system/bpf, system/memory/libion, and more. `apply.sh` here installs the
+> manifest, then (after `repo sync`) applies every `patches/*.patch` by mapping the patch
+> name to its project path (`_` -> `/`).
+>
+> Build:  `TARGET_PRODUCT=lineage_a52sxq TARGET_RELEASE=trunk_staging TARGET_BUILD_VARIANT=userdebug m otapackage`
+
+---
+
 # IchthysOS
 
 A custom **Android 17 (Baklava)** ROM for the **Cuttlefish** virtual device

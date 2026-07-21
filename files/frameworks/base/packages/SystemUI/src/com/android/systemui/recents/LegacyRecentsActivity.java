@@ -79,6 +79,22 @@ public class LegacyRecentsActivity extends Activity {
         mRecyclerView = findViewById(R.id.legacy_recents_list);
         mEmptyView = findViewById(R.id.legacy_recents_empty);
 
+        // Pad the list by the system-bar insets on top of the base 24dp so the top-most
+        // and (crucially) the bottom-most card can scroll fully clear of the status bar and
+        // navigation bar. Previously only a fixed 24dp bottom padding was used, so the
+        // most-recent card (which sits at the bottom via reverseLayout+stackFromEnd) stayed
+        // partly hidden behind the nav bar and could not be scrolled into full view. Using
+        // the live insets handles both 3-button and gesture navigation.
+        final int baseListPadding = mRecyclerView.getPaddingTop();
+        mRecyclerView.setOnApplyWindowInsetsListener((v, insets) -> {
+            final android.graphics.Insets bars =
+                    insets.getInsets(android.view.WindowInsets.Type.systemBars());
+            v.setPadding(v.getPaddingLeft(), baseListPadding + bars.top,
+                    v.getPaddingRight(), baseListPadding + bars.bottom);
+            return insets;
+        });
+        mRecyclerView.requestApplyInsets();
+
         LinearLayoutManager lm = new LinearLayoutManager(this);
         // Most-recent task sits at the bottom (nearest the nav bar), like 7.1.1.
         lm.setReverseLayout(true);
@@ -287,6 +303,7 @@ public class LegacyRecentsActivity extends Activity {
             final Bitmap bmp = item.thumbnail;
             if (bmp != null && !bmp.isRecycled() && bmp.getWidth() > 0) {
                 thumbnail.setVisibility(View.VISIBLE);
+                thumbnail.setScaleType(ImageView.ScaleType.MATRIX);
                 thumbnail.setImageBitmap(bmp);
                 thumbnail.post(() -> {
                     int vw = thumbnail.getWidth();
@@ -297,7 +314,15 @@ public class LegacyRecentsActivity extends Activity {
                     thumbnail.setImageMatrix(m);
                 });
             } else {
-                thumbnail.setVisibility(View.GONE);
+                // No snapshot for this task (secure window, snapshot evicted, or the just-left
+                // app whose snapshot isn't ready). Keep the thumbnail area at full height with
+                // the app icon centered as a placeholder, so the card stays the same size as
+                // the others instead of collapsing to a header-only strip. (Setting it GONE
+                // caused the intermittent "last card shows only a title bar" bug.)
+                thumbnail.setVisibility(View.VISIBLE);
+                thumbnail.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+                thumbnail.setImageMatrix(new Matrix());
+                thumbnail.setImageDrawable(item.icon);
             }
         }
     }

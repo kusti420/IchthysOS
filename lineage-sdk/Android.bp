@@ -113,7 +113,14 @@ java_library {
 
     libs: [
         "framework",
-        "services",
+        // IchthysOS: compile against services.core (not the full "services" aggregate).
+        // The lineage internal services only reference a few com.android.server classes
+        // (SystemServiceManager, SystemService, ServiceThread, LocalServices,
+        // DisplayTransformManager) which live in framework + services.core. Depending on the
+        // aggregate "services" jar creates a build dependency cycle (services depends back on
+        // org.lineageos.platform via the system-server classpath on dexpreopt-enabled products
+        // like Cuttlefish); services.core has the needed classes without that back-edge.
+        "services.core",
     ],
 
     srcs: [

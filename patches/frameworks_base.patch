@@ -1,8 +1,8 @@
 diff --git a/core/java/android/provider/Settings.java b/core/java/android/provider/Settings.java
-index ea1dfe84b2bb..8342473f3c6b 100644
+index ea1dfe84b2bb..bd39e60fd289 100644
 --- a/core/java/android/provider/Settings.java
 +++ b/core/java/android/provider/Settings.java
-@@ -4412,6 +4412,374 @@ public final class Settings {
+@@ -4412,6 +4412,377 @@ public final class Settings {
       * functions for accessing individual settings entries.
       */
      public static final class System extends NameValueTable {
@@ -342,6 +342,9 @@ index ea1dfe84b2bb..8342473f3c6b 100644
 +        public static final String STATUSBAR_EXTRA_PADDING_TOP = "statusbar_extra_padding_top";
 +        /** @hide */
 +        @SuppressLint({"NoSettingsProvider", "UnflaggedApi"})
++        public static final String STATUS_BAR_WEATHER = "status_bar_weather";
++        /** @hide */
++        @SuppressLint({"NoSettingsProvider", "UnflaggedApi"})
 +        public static final String STATUS_BAR_LOGO = "status_bar_logo";
 +        /** @hide */
 +        @SuppressLint({"NoSettingsProvider", "UnflaggedApi"})
@@ -377,7 +380,7 @@ index ea1dfe84b2bb..8342473f3c6b 100644
          // NOTE: If you add new settings here, be sure to add them to
          // com.android.providers.settings.SettingsProtoDumpUtil#dumpProtoSystemSettingsLocked.
  
-@@ -7385,6 +7753,107 @@ public final class Settings {
+@@ -7385,6 +7756,107 @@ public final class Settings {
       * or by calling the "put" methods that this class contains.
       */
      public static final class Secure extends NameValueTable {
@@ -485,7 +488,7 @@ index ea1dfe84b2bb..8342473f3c6b 100644
          // NOTE: If you add new settings here, be sure to add them to
          // com.android.providers.settings.SettingsProtoDumpUtil#dumpProtoSecureSettingsLocked.
  
-@@ -14281,6 +14750,17 @@ public final class Settings {
+@@ -14281,6 +14753,17 @@ public final class Settings {
       * explicitly modify through the system UI or specialized APIs for those values.
       */
      public static final class Global extends NameValueTable {
@@ -618,6 +621,20 @@ index f20a2b6a0e74..c17bcedbd78a 100644
    <java-symbol type="bool" name="config_pulseOnNotificationsAvailable" />
  
    <!-- Used for MimeIconUtils. -->
+diff --git a/packages/SettingsProvider/res/values/defaults.xml b/packages/SettingsProvider/res/values/defaults.xml
+index 580dce2c63b7..9dfcf06a7ae4 100644
+--- a/packages/SettingsProvider/res/values/defaults.xml
++++ b/packages/SettingsProvider/res/values/defaults.xml
+@@ -18,7 +18,8 @@
+ -->
+ <resources>
+     <bool name="def_dim_screen">true</bool>
+-    <integer name="def_screen_off_timeout">60000</integer>
++    <!-- IchthysOS: default screen-off timeout to 10 minutes (was 60000 = 1 min). -->
++    <integer name="def_screen_off_timeout">600000</integer>
+     <integer name="def_sleep_timeout">-1</integer>
+     <bool name="def_airplane_mode_on">false</bool>
+     <bool name="def_theater_mode_on">false</bool>
 diff --git a/packages/SystemUI/Android.bp b/packages/SystemUI/Android.bp
 index 44bc84d4da7f..b8b0958b8e64 100644
 --- a/packages/SystemUI/Android.bp
@@ -1086,18 +1103,9 @@ index 82e2b5482a9d..d42e0714043a 100644
      <attr name="orientation">
          <enum name="horizontal" value="0" />
 diff --git a/packages/SystemUI/res/values/config.xml b/packages/SystemUI/res/values/config.xml
-index f1d7ed35d86c..ff93acf704cb 100644
+index f1d7ed35d86c..9f1be0ba4b5d 100644
 --- a/packages/SystemUI/res/values/config.xml
 +++ b/packages/SystemUI/res/values/config.xml
-@@ -23,7 +23,7 @@
-     <!-- Component to be used as the recents implementation.  Must implement the
-      RecentsImplementation interface.  This name is in the ComponentName flattened format
-      (package/class)  -->
--    <string name="config_recentsComponent" translatable="false">com.android.systemui.recents.OverviewProxyRecentsImpl</string>
-+    <string name="config_recentsComponent" translatable="false">com.android.systemui.recents.LegacyRecentsImpl</string>
- 
-     <!-- For how long the lock screen can be on before the display turns off. -->
-     <integer name="config_lockScreenDisplayTimeout">10000</integer>
 @@ -59,13 +59,13 @@
      <bool name="config_navigation_bar_enable_auto_dim_no_visible_wallpaper">true</bool>
  
@@ -1297,6 +1305,94 @@ index 04d48098263b..3ac130786ee3 100644
                  backgroundRoundedCorner = 24.dp,
                  backgroundFrameWidth = 10.dp,
                  backgroundFrameHeight = 6.dp,
+diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt
+index 0feca9f66846..a6037ae85d6c 100644
+--- a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt
++++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt
+@@ -35,6 +35,7 @@ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultUdfpsAccessi
+ import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSectionsModule.Companion.KEYGUARD_AMBIENT_INDICATION_AREA_SECTION
+ import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSectionsModule.Companion.KEYGUARD_BATTERY_CHARGING_SECTION
+ import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSliceViewSection
++import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardWeatherViewSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.SmartspaceSection
+ import java.util.Optional
+ import javax.inject.Inject
+@@ -67,6 +68,7 @@ constructor(
+     aodBurnInSection: AodBurnInSection,
+     clockSection: ClockSection,
+     smartspaceSection: SmartspaceSection,
++    keyguardWeatherViewSection: KeyguardWeatherViewSection,
+     keyguardSliceViewSection: KeyguardSliceViewSection,
+     udfpsAccessibilityOverlaySection: DefaultUdfpsAccessibilityOverlaySection,
+ ) : KeyguardBlueprint {
+@@ -87,6 +89,7 @@ constructor(
+             smartspaceSection,
+             aodBurnInSection,
+             clockSection,
++            keyguardWeatherViewSection,
+             keyguardSliceViewSection,
+             defaultDeviceEntrySection,
+             udfpsAccessibilityOverlaySection, // Add LAST: Intentionally has z-order above others
+diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/SplitShadeKeyguardBlueprint.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/SplitShadeKeyguardBlueprint.kt
+index 88cad4b5b4a4..8488c8af0a3c 100644
+--- a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/SplitShadeKeyguardBlueprint.kt
++++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/SplitShadeKeyguardBlueprint.kt
+@@ -32,6 +32,7 @@ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultShortcutsSec
+ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultStatusBarSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSectionsModule
+ import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSliceViewSection
++import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardWeatherViewSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.SmartspaceSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.SplitShadeGuidelines
+ import com.android.systemui.keyguard.ui.view.layout.sections.SplitShadeMediaSection
+@@ -67,6 +68,7 @@ constructor(
+     aodNotificationIconsSection: AodNotificationIconsSection,
+     aodBurnInSection: AodBurnInSection,
+     clockSection: ClockSection,
++    keyguardWeatherViewSection: KeyguardWeatherViewSection,
+     keyguardSliceViewSection: KeyguardSliceViewSection,
+     smartspaceSection: SmartspaceSection,
+     mediaSection: SplitShadeMediaSection,
+@@ -90,6 +92,7 @@ constructor(
+             smartspaceSection,
+             aodBurnInSection,
+             clockSection,
++            keyguardWeatherViewSection,
+             keyguardSliceViewSection,
+             mediaSection,
+             defaultDeviceEntrySection, // Add LAST: Intentionally has z-order above other views.
+diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/KeyguardSliceViewSection.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/KeyguardSliceViewSection.kt
+index cb6f6805fcdd..94f5241d291a 100644
+--- a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/KeyguardSliceViewSection.kt
++++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/KeyguardSliceViewSection.kt
+@@ -124,12 +124,21 @@ constructor(
+                 ConstraintSet.BOTTOM,
+             )
+ 
+-            createBarrier(
+-                R.id.smart_space_barrier_bottom,
+-                Barrier.BOTTOM,
+-                0,
+-                *intArrayOf(R.id.keyguard_slice_view),
+-            )
++            if (smartspaceController.isOmniWeatherEnabled) {
++                createBarrier(
++                    R.id.smart_space_barrier_bottom,
++                    Barrier.BOTTOM,
++                    0,
++                    *intArrayOf(R.id.keyguard_slice_view, R.id.keyguard_weather_area),
++                )
++            } else {
++                createBarrier(
++                    R.id.smart_space_barrier_bottom,
++                    Barrier.BOTTOM,
++                    0,
++                    *intArrayOf(R.id.keyguard_slice_view),
++                )
++            }
+         }
+     }
+ 
 diff --git a/packages/SystemUI/src/com/android/systemui/navigationbar/views/NavigationBarTransitions.java b/packages/SystemUI/src/com/android/systemui/navigationbar/views/NavigationBarTransitions.java
 index 251745d2c0e6..1b2327d1df4d 100644
 --- a/packages/SystemUI/src/com/android/systemui/navigationbar/views/NavigationBarTransitions.java
@@ -1716,6 +1812,83 @@ index 22815c665469..81e6963ea25d 100644
                  if (!SceneContainerFlag.isEnabled()) {
                      mPulsingWakeupGestureHandler.onTouchEvent(ev);
                  }
+diff --git a/packages/SystemUI/src/com/android/systemui/shade/ShadeHeaderController.kt b/packages/SystemUI/src/com/android/systemui/shade/ShadeHeaderController.kt
+index 2c5fa7ec75f9..5e7ad75e4c04 100644
+--- a/packages/SystemUI/src/com/android/systemui/shade/ShadeHeaderController.kt
++++ b/packages/SystemUI/src/com/android/systemui/shade/ShadeHeaderController.kt
+@@ -29,6 +29,11 @@ import android.os.Bundle
+ import android.os.Trace
+ import android.os.Trace.TRACE_TAG_APP
+ import android.provider.AlarmClock
++import android.database.ContentObserver
++import android.os.Handler
++import android.os.UserHandle
++import android.provider.Settings
++import android.util.TypedValue
+ import android.view.DisplayCutout
+ import android.view.View
+ import android.view.ViewGroup
+@@ -412,11 +417,52 @@ constructor(
+         }
+     }
+ 
++    // Custom Options: QS header clock/date customizations (Settings.System). show_qs_clock /
++    // show_qs_date toggle the header clock & date; qs_header_clock_size sizes the clock (sp).
++    private val qsHeaderSettingsObserver =
++        object : ContentObserver(Handler(context.mainLooper)) {
++            override fun onChange(selfChange: Boolean) = updateQsHeaderCustomizations()
++        }
++
++    private fun updateQsHeaderCustomizations() {
++        val resolver = context.contentResolver
++        val showClock =
++            Settings.System.getIntForUser(resolver, "show_qs_clock", 1, UserHandle.USER_CURRENT) != 0
++        val showDate =
++            Settings.System.getIntForUser(resolver, "show_qs_date", 1, UserHandle.USER_CURRENT) != 0
++        val clockSize =
++            Settings.System.getIntForUser(resolver, "qs_header_clock_size", 0, UserHandle.USER_CURRENT)
++        val clockVis = if (showClock) View.VISIBLE else View.GONE
++        val dateVis = if (showDate) View.VISIBLE else View.GONE
++        // Visibility must go through the MotionLayout constraint sets — a plain View.setVisibility
++        // gets overridden when the header transitions between its QQS / QS / large-screen states.
++        intArrayOf(QQS_HEADER_CONSTRAINT, QS_HEADER_CONSTRAINT, LARGE_SCREEN_HEADER_CONSTRAINT)
++            .forEach { state ->
++                header.updateConstraints(state) {
++                    setVisibility(R.id.clock, clockVis)
++                    setVisibility(R.id.date, dateVis)
++                }
++            }
++        if (clockSize > 0) {
++            clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, clockSize.toFloat())
++        }
++    }
++
+     override fun onViewAttached() {
+         privacyIconsController.chipVisibilityListener = chipVisibilityListener
+         updateVisibility()
+         updateTransition()
+         updateCarrierGroupPadding()
++        context.contentResolver.registerContentObserver(
++            Settings.System.getUriFor("show_qs_clock"), false, qsHeaderSettingsObserver,
++            UserHandle.USER_ALL)
++        context.contentResolver.registerContentObserver(
++            Settings.System.getUriFor("show_qs_date"), false, qsHeaderSettingsObserver,
++            UserHandle.USER_ALL)
++        context.contentResolver.registerContentObserver(
++            Settings.System.getUriFor("qs_header_clock_size"), false, qsHeaderSettingsObserver,
++            UserHandle.USER_ALL)
++        updateQsHeaderCustomizations()
+ 
+         header.setOnApplyWindowInsetsListener(insetListener)
+ 
+@@ -439,6 +485,7 @@ constructor(
+ 
+     override fun onViewDetached() {
+         clock.setOnClickListener(null)
++        context.contentResolver.unregisterContentObserver(qsHeaderSettingsObserver)
+         privacyIconsController.chipVisibilityListener = null
+         dumpManager.unregisterDumpable(this::class.java.simpleName)
+         configurationController.removeCallback(configurationControllerListener)
 diff --git a/packages/SystemUI/src/com/android/systemui/shade/ui/ShadeColors.kt b/packages/SystemUI/src/com/android/systemui/shade/ui/ShadeColors.kt
 index d9d4feb256a6..a86864850158 100644
 --- a/packages/SystemUI/src/com/android/systemui/shade/ui/ShadeColors.kt
@@ -2069,6 +2242,68 @@ index cbf26cf75422..1e9f2be83a5b 100644
          ColorStateList color = ColorStateList.valueOf(areaTint);
          setImageTintList(color);
          setDecorColor(areaTint);
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/lockscreen/LockscreenSmartspaceController.kt b/packages/SystemUI/src/com/android/systemui/statusbar/lockscreen/LockscreenSmartspaceController.kt
+index e941a159fa65..914e3a6db586 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/lockscreen/LockscreenSmartspaceController.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/lockscreen/LockscreenSmartspaceController.kt
+@@ -34,6 +34,8 @@ import android.os.UserHandle
+ import android.provider.Settings.Secure.LOCK_SCREEN_ALLOW_PRIVATE_NOTIFICATIONS
+ import android.provider.Settings.Secure.LOCK_SCREEN_SHOW_NOTIFICATIONS
+ import android.provider.Settings.Secure.LOCK_SCREEN_WEATHER_ENABLED
++import android.provider.Settings.Secure.LOCKSCREEN_SMARTSPACE_ENABLED
++import android.provider.Settings.System.LOCKSCREEN_WEATHER_ENABLED
+ import android.util.Log
+ import android.view.ContextThemeWrapper
+ import android.view.View
+@@ -75,6 +77,7 @@ import com.android.systemui.util.asIndenting
+ import com.android.systemui.util.concurrency.Execution
+ import com.android.systemui.util.printCollection
+ import com.android.systemui.util.settings.SecureSettings
++import com.android.systemui.util.settings.SystemSettings
+ import com.android.systemui.util.time.SystemClock
+ import java.io.PrintWriter
+ import java.time.Instant
+@@ -96,6 +99,7 @@ constructor(
+     private val falsingManager: FalsingManager,
+     private val systemClock: SystemClock,
+     private val secureSettings: SecureSettings,
++    private val systemSettings: SystemSettings,
+     private val userTracker: UserTracker,
+     private val sysuiColorExtractor: SysuiColorExtractor,
+     @ShadeDisplayAware private val configurationController: ConfigurationController,
+@@ -317,7 +321,13 @@ constructor(
+         dumpManager.registerDumpable(this)
+     }
+ 
+-    val isEnabled: Boolean = plugin != null
++    /** Whether the user has left the AOSP smartspace enabled (lockscreen_smartspace_enabled). */
++    val isSmartspaceUserEnabled: Boolean
++        get() =
++            secureSettings.getIntForUser(LOCKSCREEN_SMARTSPACE_ENABLED, 1, userTracker.userId) == 1
++
++    val isEnabled: Boolean
++        get() = plugin != null && isSmartspaceUserEnabled
+ 
+     val isWeatherEnabled: Boolean
+         get() {
+@@ -327,6 +337,17 @@ constructor(
+             return showWeather
+         }
+ 
++    /**
++     * Whether the custom OmniJaws lock screen weather should be shown: the user enabled
++     * lockscreen_weather_enabled AND the AOSP smartspace is disabled (they are mutually exclusive).
++     */
++    val isOmniWeatherEnabled: Boolean
++        get() {
++            val showCustomWeather =
++                systemSettings.getIntForUser(LOCKSCREEN_WEATHER_ENABLED, 0, userTracker.userId) == 1
++            return showCustomWeather && !isEnabled
++        }
++
+     private fun updateBypassEnabled() {
+         val bypassEnabled = bypassController.bypassEnabled
+         smartspaceViews.forEach { it.setKeyguardBypassEnabled(bypassEnabled) }
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/ActivatableNotificationView.java b/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/ActivatableNotificationView.java
 index 513611c04871..44ed3f717927 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/ActivatableNotificationView.java
@@ -2871,21 +3106,22 @@ index 5c9cc04100b1..342a231975dc 100644
          }
  
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt
-index 013eae5ed025..9ddea01ecb69 100644
+index 013eae5ed025..9682f8c54d80 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt
-@@ -91,7 +91,10 @@ import com.android.systemui.plugins.DarkIconDispatcher
+@@ -91,7 +91,11 @@ import com.android.systemui.plugins.DarkIconDispatcher
  import com.android.systemui.res.R
  import com.android.systemui.scene.ui.view.WindowRootView
  import com.android.systemui.shade.ui.composable.VariableDayDate
 +import com.android.systemui.statusbar.BatteryBarView
 +import com.android.systemui.statusbar.NetworkTraffic
++import com.android.systemui.statusbar.StatusBarWeather
  import com.android.systemui.statusbar.StatusBarAlwaysUseRegionSampling
 +import com.android.systemui.statusbar.StatusBarLogo
  import com.android.systemui.statusbar.chips.ui.compose.OngoingActivityChips
  import com.android.systemui.statusbar.core.NewStatusBarIcons
  import com.android.systemui.statusbar.core.StatusBarEventForwardingModernization
-@@ -231,6 +234,8 @@ fun StatusBarRoot(
+@@ -231,6 +235,8 @@ fun StatusBarRoot(
              null
          }
      var touchableExclusionRegionDisposableHandle: DisposableHandle? = null
@@ -2894,7 +3130,7 @@ index 013eae5ed025..9ddea01ecb69 100644
  
      val touchSlop = LocalViewConfiguration.current.touchSlop
  
-@@ -271,6 +276,15 @@ fun StatusBarRoot(
+@@ -271,6 +277,15 @@ fun StatusBarRoot(
                      context = context,
                  )
  
@@ -2910,7 +3146,7 @@ index 013eae5ed025..9ddea01ecb69 100644
                  touchableExclusionRegionDisposableHandle =
                      HomeStatusBarTouchExclusionRegionBinder.bind(
                          phoneStatusBarView,
-@@ -378,7 +392,10 @@ fun StatusBarRoot(
+@@ -378,7 +393,10 @@ fun StatusBarRoot(
                      .thenIf(headlineViewModel != null) {
                          Modifier.drawWithHeadlineScrim(headlineViewModel!!)
                      },
@@ -2922,7 +3158,7 @@ index 013eae5ed025..9ddea01ecb69 100644
          )
  
          if (StatusBarHeadline.isEnabled && headlineViewModel != null) {
-@@ -583,6 +600,93 @@ fun chipsMaxWidth(
+@@ -583,6 +601,108 @@ fun chipsMaxWidth(
      return (widthInPx / density).dp
  }
  
@@ -2946,10 +3182,12 @@ index 013eae5ed025..9ddea01ecb69 100644
 +        phoneStatusBarView.requireViewById<LinearLayout>(
 +            R.id.status_bar_start_side_except_heads_up
 +        )
++    val endContainer =
++        phoneStatusBarView.requireViewById<LinearLayout>(R.id.status_bar_end_side_content)
 +    val clockView = phoneStatusBarView.requireViewById<View>(R.id.clock)
 +
 +    val logo = StatusBarLogo(context)
-+    logo.anchorTo(startContainer, clockView)
++    logo.anchorTo(startContainer, endContainer, clockView)
 +    darkIconDispatcher.addDarkReceiver(logo)
 +
 +    val networkTraffic =
@@ -2963,6 +3201,18 @@ index 013eae5ed025..9ddea01ecb69 100644
 +        }
 +    startContainer.addView(networkTraffic)
 +    darkIconDispatcher.addDarkReceiver(networkTraffic)
++
++    val weather =
++        StatusBarWeather(context).apply {
++            layoutParams =
++                LinearLayout.LayoutParams(
++                        LinearLayout.LayoutParams.WRAP_CONTENT,
++                        LinearLayout.LayoutParams.MATCH_PARENT,
++                    )
++                    .apply { gravity = android.view.Gravity.CENTER_VERTICAL }
++        }
++    startContainer.addView(weather)
++    darkIconDispatcher.addDarkReceiver(weather)
 +
 +    // Battery bar: a full-width bar along the bottom edge of the status bar. Added directly to the
 +    // PhoneStatusBarView (a FrameLayout) so it spans the whole width and sits below the icon row,
@@ -2981,6 +3231,7 @@ index 013eae5ed025..9ddea01ecb69 100644
 +    return {
 +        darkIconDispatcher.removeDarkReceiver(logo)
 +        darkIconDispatcher.removeDarkReceiver(networkTraffic)
++        darkIconDispatcher.removeDarkReceiver(weather)
 +    }
 +}
 +
@@ -3017,7 +3268,7 @@ index 013eae5ed025..9ddea01ecb69 100644
  private fun addBatteryComposable(
      phoneStatusBarView: PhoneStatusBarView,
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java b/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java
-index 5395d08eef87..0aaa6e3024fb 100644
+index 5395d08eef87..474061dfdb1d 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java
 +++ b/packages/SystemUI/src/com/android/systemui/statusbar/policy/Clock.java
 @@ -25,6 +25,7 @@ import android.content.pm.ActivityInfo;
@@ -3036,7 +3287,7 @@ index 5395d08eef87..0aaa6e3024fb 100644
  import java.util.Locale;
  import java.util.TimeZone;
  
-@@ -72,6 +74,29 @@ public class Clock extends TextView implements
+@@ -72,6 +74,40 @@ public class Clock extends TextView implements
          DarkReceiver {
  
      public static final String CLOCK_SECONDS = "clock_seconds";
@@ -3063,10 +3314,21 @@ index 5395d08eef87..0aaa6e3024fb 100644
 +    // Custom Options: status bar clock position (LineageSettings.System.STATUS_BAR_CLOCK).
 +    private static final String STATUS_BAR_CLOCK_POSITION =
 +            "lineagesystem:status_bar_clock";
++    // Custom Options: clock background chip (Settings.System.statusbar_clock_chip). 0 = off,
++    // 1..12 map to R.drawable.sb_date_bg1..12. Only applied to the real status bar clock.
++    private static final String STATUS_BAR_CLOCK_CHIP =
++            "system:statusbar_clock_chip";
++    private static final int[] CHIP_BACKGROUNDS = {
++            0, // 0 = disabled
++            R.drawable.sb_date_bg1, R.drawable.sb_date_bg2, R.drawable.sb_date_bg3,
++            R.drawable.sb_date_bg4, R.drawable.sb_date_bg5, R.drawable.sb_date_bg6,
++            R.drawable.sb_date_bg7, R.drawable.sb_date_bg8, R.drawable.sb_date_bg9,
++            R.drawable.sb_date_bg10, R.drawable.sb_date_bg11, R.drawable.sb_date_bg12,
++    };
      private static final String CLOCK_SUPER_PARCELABLE = "clock_super_parcelable";
      private static final String CURRENT_USER_ID = "current_user_id";
      private static final String SHOW_SECONDS = "show_seconds";
-@@ -93,10 +118,61 @@ public class Clock extends TextView implements
+@@ -93,10 +129,61 @@ public class Clock extends TextView implements
      private static final int AM_PM_STYLE_SMALL   = 1;
      private static final int AM_PM_STYLE_GONE    = 2;
  
@@ -3129,7 +3391,7 @@ index 5395d08eef87..0aaa6e3024fb 100644
      // Tracks config changes that will make the clock change dimensions
      private final InterestingConfigChanges mInterestingConfigChanges;
  
-@@ -130,6 +206,7 @@ public class Clock extends TextView implements
+@@ -130,6 +217,7 @@ public class Clock extends TextView implements
                  0, 0);
          try {
              mAmPmStyle = a.getInt(R.styleable.Clock_amPmStyle, AM_PM_STYLE_GONE);
@@ -3137,7 +3399,7 @@ index 5395d08eef87..0aaa6e3024fb 100644
              mNonAdaptedColor = getCurrentTextColor();
          } finally {
              a.recycle();
-@@ -189,8 +266,18 @@ public class Clock extends TextView implements
+@@ -189,8 +277,19 @@ public class Clock extends TextView implements
              // The receiver will return immediately if the view does not have a Handler yet.
              mBroadcastDispatcher.registerReceiverWithHandler(mIntentReceiver, filter,
                      Dependency.get(Dependency.TIME_TICK_HANDLER), UserHandle.ALL);
@@ -3154,11 +3416,12 @@ index 5395d08eef87..0aaa6e3024fb 100644
 +                    STATUS_BAR_CLOCK_PERIOD_SEPARATOR,
 +                    STATUS_BAR_CLOCK_BOLD,
 +                    STATUS_BAR_CLOCK_AUTO_HIDE,
-+                    STATUS_BAR_CLOCK_POSITION);
++                    STATUS_BAR_CLOCK_POSITION,
++                    STATUS_BAR_CLOCK_CHIP);
              mUserTracker.addCallback(mUserChangedCallback, mContext.getMainExecutor());
              mCurrentUserId = mUserTracker.getUserId();
          }
-@@ -222,6 +309,101 @@ public class Clock extends TextView implements
+@@ -222,6 +321,101 @@ public class Clock extends TextView implements
              Dependency.get(TunerService.class).removeTunable(this);
              mUserTracker.removeCallback(mUserChangedCallback);
          }
@@ -3260,7 +3523,7 @@ index 5395d08eef87..0aaa6e3024fb 100644
      }
  
      private final BroadcastReceiver mIntentReceiver = new BroadcastReceiver() {
-@@ -262,6 +444,9 @@ public class Clock extends TextView implements
+@@ -262,6 +456,9 @@ public class Clock extends TextView implements
  
      final void updateClock() {
          if (mDemoMode) return;
@@ -3270,7 +3533,7 @@ index 5395d08eef87..0aaa6e3024fb 100644
          mCalendar.setTimeInMillis(System.currentTimeMillis());
          CharSequence smallTime = getSmallTime();
          // Setting text actually triggers a layout pass (because the text view is set to
-@@ -275,10 +460,58 @@ public class Clock extends TextView implements
+@@ -275,10 +472,88 @@ public class Clock extends TextView implements
  
      @Override
      public void onTuningChanged(String key, String newValue) {
@@ -3322,17 +3585,47 @@ index 5395d08eef87..0aaa6e3024fb 100644
 +                        TunerService.parseInteger(newValue, CLOCK_POSITION_LEFT);
 +                applyClockPositionVisibility();
 +                return;
++            case STATUS_BAR_CLOCK_CHIP:
++                applyClockChip(TunerService.parseInteger(newValue, 0));
++                return;
 +            default:
 +                return;
-         }
++        }
 +        // Force refresh of dependent variables.
 +        mContentDescriptionFormatString = "";
 +        mDateTimePatternGenerator = null;
 +        updateClock();
++    }
++
++    // Custom Options: clock background chip. Sets one of the sb_date_bg* drawables as the clock's
++    // background, with extra horizontal padding so the text sits inside the chip. Only the real
++    // status bar clock gets a chip; the reused QS-header clock is left untouched.
++    private boolean mChipPaddingCaptured;
++    private int mBasePadStart, mBasePadTop, mBasePadEnd, mBasePadBottom;
++
++    private void applyClockChip(int style) {
++        if (!mIsStatusBar) {
++            return;
++        }
++        if (!mChipPaddingCaptured) {
++            mBasePadStart = getPaddingStart();
++            mBasePadTop = getPaddingTop();
++            mBasePadEnd = getPaddingEnd();
++            mBasePadBottom = getPaddingBottom();
++            mChipPaddingCaptured = true;
+         }
++        if (style <= 0 || style >= CHIP_BACKGROUNDS.length || CHIP_BACKGROUNDS[style] == 0) {
++            setBackground(null);
++            setPaddingRelative(mBasePadStart, mBasePadTop, mBasePadEnd, mBasePadBottom);
++            return;
++        }
++        setBackgroundResource(CHIP_BACKGROUNDS[style]);
++        final int h = (int) (8 * getResources().getDisplayMetrics().density);
++        setPaddingRelative(mBasePadStart + h, mBasePadTop, mBasePadEnd + h, mBasePadBottom);
      }
  
      @Override
-@@ -414,13 +647,58 @@ public class Clock extends TextView implements
+@@ -414,13 +689,58 @@ public class Clock extends TextView implements
              }
              mClockFormat = new SimpleDateFormat(format);
          }
@@ -3393,7 +3686,7 @@ index 5395d08eef87..0aaa6e3024fb 100644
                  if (mAmPmStyle == AM_PM_STYLE_GONE) {
                      formatted.delete(magic1, magic2 + 1);
                  } else {
-@@ -432,12 +710,34 @@ public class Clock extends TextView implements
+@@ -432,12 +752,34 @@ public class Clock extends TextView implements
                      formatted.delete(magic2, magic2 + 1);
                      formatted.delete(magic1, magic1 + 1);
                  }
@@ -3946,16 +4239,19 @@ index 2d8674b0d70f..d39ad738efc0 100644
  
      /** @return true when the foldable device screen curve is in the way of the volume dialog */
 diff --git a/services/core/java/com/android/server/audio/AudioService.java b/services/core/java/com/android/server/audio/AudioService.java
-index 45576af37259..708236095dd8 100644
+index 45576af37259..ef332fc32d46 100644
 --- a/services/core/java/com/android/server/audio/AudioService.java
 +++ b/services/core/java/com/android/server/audio/AudioService.java
-@@ -1650,6 +1650,13 @@ public class AudioService extends IAudioService.Stub
+@@ -1650,6 +1650,16 @@ public class AudioService extends IAudioService.Stub
              MAX_STREAM_VOLUME[AudioSystem.STREAM_MUSIC] = maxMusicVolume;
          }
  
 +        // Custom Options: user-configurable media volume steps (5..200).
++        // IchthysOS default is 200 steps (fine-grained media volume) out of the box.
++        // An explicit value of 0 (e.g. from crDroidSettings "reset to stock") disables
++        // the override and falls back to the platform's stock step count.
 +        int customMusicSteps = Settings.Secure.getInt(
-+                mContentResolver, "custom_volume_steps", 0);
++                mContentResolver, "custom_volume_steps", 200);
 +        if (customMusicSteps >= 5 && customMusicSteps <= 200) {
 +            MAX_STREAM_VOLUME[AudioSystem.STREAM_MUSIC] = customMusicSteps;
 +        }

@@ -116,3 +116,32 @@ index 2a05a30620c..d173f7987ec 100644
      };
  
      public static final String[] SETTINGS_FOR_RESTRICTED = {
+diff --git a/src/com/android/settings/deviceinfo/firmwareversion/FirmwareVersionDetailPreferenceController.java b/src/com/android/settings/deviceinfo/firmwareversion/FirmwareVersionDetailPreferenceController.java
+index 7b0b2a67c63..e314855d74c 100644
+--- a/src/com/android/settings/deviceinfo/firmwareversion/FirmwareVersionDetailPreferenceController.java
++++ b/src/com/android/settings/deviceinfo/firmwareversion/FirmwareVersionDetailPreferenceController.java
+@@ -74,7 +74,9 @@ public class FirmwareVersionDetailPreferenceController extends BasePreferenceCon
+ 
+     @Override
+     public CharSequence getSummary() {
+-        return Build.VERSION.RELEASE_OR_PREVIEW_DISPLAY;
++        // IchthysOS: show the numeric Android version alongside the codename
++        // (e.g. "Baklava (Android 17)") in About phone.
++        return Build.VERSION.RELEASE_OR_PREVIEW_DISPLAY + " (Android 17)";
+     }
+ 
+     @Override
+diff --git a/src/com/android/settings/deviceinfo/firmwareversion/FirmwareVersionPreferenceController.java b/src/com/android/settings/deviceinfo/firmwareversion/FirmwareVersionPreferenceController.java
+index 6cf02a06cb9..5572cfa6317 100644
+--- a/src/com/android/settings/deviceinfo/firmwareversion/FirmwareVersionPreferenceController.java
++++ b/src/com/android/settings/deviceinfo/firmwareversion/FirmwareVersionPreferenceController.java
+@@ -34,6 +34,8 @@ public class FirmwareVersionPreferenceController extends BasePreferenceControlle
+ 
+     @Override
+     public CharSequence getSummary() {
+-        return Build.VERSION.RELEASE_OR_PREVIEW_DISPLAY;
++        // IchthysOS: show the numeric Android version alongside the codename
++        // (e.g. "Baklava (Android 17)") in About phone.
++        return Build.VERSION.RELEASE_OR_PREVIEW_DISPLAY + " (Android 17)";
+     }
+ }

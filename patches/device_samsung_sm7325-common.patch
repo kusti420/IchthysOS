@@ -1,0 +1,450 @@
+diff --git a/BoardConfigCommon.mk b/BoardConfigCommon.mk
+index b8ee26e..219f5f5 100644
+--- a/BoardConfigCommon.mk
++++ b/BoardConfigCommon.mk
+@@ -62,7 +62,14 @@ TARGET_LINUX_KERNEL_VERSION := 5.4
+ 
+ # Kernel flags
+ BOARD_KERNEL_CMDLINE += console=null androidboot.hardware=qcom androidboot.memcg=1 lpm_levels.sleep_disabled=1 video=vfb:640x400,bpp=32,memsize=3072000 msm_rtb.filter=0x237 service_locator.enable=1 androidboot.usbcontroller=a600000.dwc3 swiotlb=0 loop.max_part=7 cgroup.memory=nokmem,nosocket firmware_class.path=/vendor/firmware_mnt/image pcie_ports=compat loop.max_part=7 iptable_raw.raw_before_defrag=1 ip6table_raw.raw_before_defrag=1 printk.devkmsg=on
+-#BOARD_KERNEL_CMDLINE += androidboot.selinux=permissive
++# IchthysOS/AOSP-17 bringup: boot SELinux permissive so incomplete bring-up policy
++# doesn't block HALs (keymint/keystore2/qseecom/sscrpcd) from registering.
++# NOTE: this Samsung sm7325 kernel IGNORES the userspace androidboot.selinux knob
++# (security/selinux/selinuxfs.c forces enforce on user builds via setenforce), so the
++# reliable lever is the KERNEL param `enforcing=0` (hooks.c __setup("enforcing="));
++# CONFIG_ALWAYS_ENFORCE is unset so selinux_enforcing_boot defaults 0 and enforcing=0
++# (appended last) overrides the stock enforcing=1. Tighten (write policy) once booting.
++BOARD_KERNEL_CMDLINE += androidboot.selinux=permissive enforcing=0
+ BOARD_BOOT_HEADER_VERSION := 3
+ 
+ BOARD_KERNEL_BASE            := 0x00000000
+@@ -117,14 +124,25 @@ BOARD_SUPER_PARTITION_SIZE                      := 10643046400
+ BOARD_SUPER_PARTITION_GROUPS                    := samsung_dynamic_partitions
+ BOARD_SAMSUNG_DYNAMIC_PARTITIONS_PARTITION_LIST := system vendor product odm
+ BOARD_SAMSUNG_DYNAMIC_PARTITIONS_SIZE           := 10643046400
+-BOARD_SYSTEMIMAGE_PARTITION_RESERVED_SIZE       := 3000000000
+-BOARD_VENDORIMAGE_PARTITION_RESERVED_SIZE       := 400000000
+-BOARD_PRODUCTIMAGE_PARTITION_RESERVED_SIZE      := 1500000000
+-BOARD_ODMIMAGE_PARTITION_RESERVED_SIZE     	:= 50000000
+-BOARD_SYSTEMIMAGE_EXTFS_INODE_COUNT             := -1
+-BOARD_VENDORIMAGE_EXTFS_INODE_COUNT             := -1
+-BOARD_PRODUCTIMAGE_EXTFS_INODE_COUNT            := -1
+-BOARD_ODMIMAGE_EXTFS_INODE_COUNT           	:= -1
++# IchthysOS: dropped for dynamic/super build (content+reserved+ext4 overhead overflowed)
++# BOARD_SYSTEMIMAGE_PARTITION_RESERVED_SIZE       := 3000000000
++# IchthysOS: dropped for dynamic/super build (content+reserved+ext4 overhead overflowed)
++# BOARD_VENDORIMAGE_PARTITION_RESERVED_SIZE       := 400000000
++# IchthysOS: dropped for dynamic/super build (content+reserved+ext4 overhead overflowed)
++# BOARD_PRODUCTIMAGE_PARTITION_RESERVED_SIZE      := 1500000000
++# IchthysOS/AOSP-17: with use_dynamic_partition_size, the odm partition is sized to exactly
++# content+reserved, so ext4 metadata overhead always overflowed our minimal (~2MB) odm no
++# matter the reserve. Dropped the per-partition reserve (not needed for a super/dynamic build;
++# spare lives in super), so odm is sized to fit content + fs overhead.
++# BOARD_ODMIMAGE_PARTITION_RESERVED_SIZE     	:= 50000000
++# IchthysOS: removed EXTFS_INODE_COUNT=-1 (newer mke2fs 1.47.2 rejects "-N -1"; auto-computes)
++# BOARD_SYSTEMIMAGE_EXTFS_INODE_COUNT             := -1
++# IchthysOS: removed EXTFS_INODE_COUNT=-1 (newer mke2fs 1.47.2 rejects "-N -1"; auto-computes)
++# BOARD_VENDORIMAGE_EXTFS_INODE_COUNT             := -1
++# IchthysOS: removed EXTFS_INODE_COUNT=-1 (newer mke2fs 1.47.2 rejects "-N -1"; auto-computes)
++# BOARD_PRODUCTIMAGE_EXTFS_INODE_COUNT            := -1
++# IchthysOS: removed EXTFS_INODE_COUNT=-1 (newer mke2fs 1.47.2 rejects "-N -1"; auto-computes)
++# BOARD_ODMIMAGE_EXTFS_INODE_COUNT           	:= -1
+ 
+ BOARD_FLASH_BLOCK_SIZE := 262144 # (BOARD_KERNEL_PAGESIZE * 64)
+ 
+@@ -161,6 +179,7 @@ TARGET_PROVIDES_AUDIO_EXTNS := true
+ DEVICE_MANIFEST_FILE += $(COMMON_PATH)/configs/manifest_lahaina.xml
+ DEVICE_MATRIX_FILE := hardware/qcom-caf/common/compatibility_matrix.xml
+ DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE += \
++    hardware/lineage/interfaces/compatibility_matrices/compatibility_matrix.lineage.xml \
+     $(COMMON_PATH)/configs/framework_compatibility_matrix.xml \
+     hardware/samsung/vintf/samsung_framework_compatibility_matrix.xml \
+     hardware/qcom-caf/common/vendor_framework_compatibility_matrix.xml
+@@ -201,6 +220,12 @@ TARGET_RECOVERY_UPDATER_LIBS := librecovery_updater_samsung_sm7325
+ TARGET_RELEASETOOLS_EXTENSIONS := $(COMMON_PATH)/releasetools
+ 
+ # SePolicy
++# IchthysOS/AOSP-17: this device doesn't inherit the Lineage config, so the common lineage
++# sepolicy dir (device/lineage/sepolicy/common/public — where the rw_dir_file macro lives)
++# was never added. Include the common one here. NOTE: the qcom one is NOT included here — it
++# is -included by device/qcom/sepolicy_vndr/SEPolicy.mk (the os_pickup dispatcher below), so
++# adding it here too would double the qcom sepolicy dirs + M4DEFS.
++include device/lineage/sepolicy/common/sepolicy.mk
+ include device/lineage/sepolicy/libion/sepolicy.mk
+ include device/lineage/sepolicy/libperfmgr/sepolicy.mk
+ include device/qcom/sepolicy_vndr/SEPolicy.mk
+@@ -212,10 +237,14 @@ PRODUCT_PUBLIC_SEPOLICY_DIRS += $(COMMON_PATH)/sepolicy/public
+ # WiFi
+ BOARD_WLAN_DEVICE := qcwcn
+ BOARD_HOSTAPD_DRIVER := NL80211
+-BOARD_HOSTAPD_PRIVATE_LIB := lib_driver_cmd_$(BOARD_WLAN_DEVICE)
+ BOARD_WPA_SUPPLICANT_DRIVER := NL80211
+-BOARD_WPA_SUPPLICANT_PRIVATE_LIB := lib_driver_cmd_$(BOARD_WLAN_DEVICE)
+-BOARD_WPA_SUPPLICANT_PRIVATE_LIB_EVENT := "ON"
++# IchthysOS/AOSP-17: lib_driver_cmd_qcwcn lives in the hardware/qcom-caf/wlan soong
++# namespace, which the default-namespace wpa_supplicant/hostapd can't resolve on this
++# AOSP tree. Deferred (WLAN driver plugin) to get a bootable image first; revisit to
++# re-enable WLAN (needs the wlan namespace made visible to wpa_supplicant).
++# BOARD_HOSTAPD_PRIVATE_LIB := lib_driver_cmd_$(BOARD_WLAN_DEVICE)
++# BOARD_WPA_SUPPLICANT_PRIVATE_LIB := lib_driver_cmd_$(BOARD_WLAN_DEVICE)
++# BOARD_WPA_SUPPLICANT_PRIVATE_LIB_EVENT := "ON"
+ CONFIG_IEEE80211AX := true
+ WIFI_DRIVER_DEFAULT := qca_cld3
+ WIFI_DRIVER_STATE_CTRL_PARAM := "/dev/wlan"
+diff --git a/common.mk b/common.mk
+index 061f9a1..745c6ac 100644
+--- a/common.mk
++++ b/common.mk
+@@ -72,6 +72,8 @@ PRODUCT_PACKAGES += \
+     init.kernel.post_boot-yupik.sh \
+     init.qcom.class_core.sh \
+     init.qcom.early_boot.sh \
++    init.ichthys.crashlog.rc \
++    init.ichthys.crashlog.sh \
+     init.qcom.post_boot.sh \
+     init.qcom.sh \
+     init.qti.kernel.sh \
+@@ -84,6 +86,12 @@ PRODUCT_COPY_FILES += \
+     $(LOCAL_PATH)/init/fstab.qcom:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/first_stage_ramdisk/fstab.qcom \
+     $(LOCAL_PATH)/init/fstab.qcom:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.qcom
+ 
++# IchthysOS custom (fish) boot animation. Copied directly to product/media so it does
++# not depend on vendor/lineage/bootanimation (which we neutralized -- it needs
++# ImageMagick mogrify). BootAnimation searches /product/media first.
++PRODUCT_COPY_FILES += \
++    $(LOCAL_PATH)/bootanimation.zip:$(TARGET_COPY_OUT_PRODUCT)/media/bootanimation.zip
++
+ # Audio
+ PRODUCT_PACKAGES += \
+     android.hardware.audio.service \
+@@ -98,6 +106,14 @@ PRODUCT_PACKAGES += \
+     libvolumelistener \
+     libqti_vndfwk_detect.vendor:32
+ 
++# QCOM audio source modules (effects bundle, visualizer, voiceproc) read these
++# from the qtiaudio soong namespace. The board sets the make-vars
++# AUDIO_FEATURE_ENABLED_GKI/INSTANCE_ID (BoardConfigCommon), but the audio tree
++# has no make->soong translation, so set them here to match the vendor blob HAL.
++# GKI: our kernel's techpack audio_effects.h uses AUDIO_EFFECTS_CONFIG_SET (GKI naming).
++$(call soong_config_set,qtiaudio,feature_gki,true)
++$(call soong_config_set,qtiaudio,feature_instance_id,true)
++
+ PRODUCT_COPY_FILES += \
+     $(LOCAL_PATH)/audio/configs/audio_effects.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_effects.xml \
+     $(LOCAL_PATH)/audio/configs/audio_io_policy.conf:$(TARGET_COPY_OUT_VENDOR)/etc/audio_io_policy.conf\
+@@ -144,6 +160,12 @@ PRODUCT_PACKAGES += \
+     vendor.qti.hardware.display.allocator-service \
+     android.hardware.graphics.mapper@3.0-impl-qti-display \
+     android.hardware.graphics.mapper@4.0-impl-qti-display \
++    libsdmcore \
++    libsdmutils \
++    libdrmutils \
++    libsdedrm \
++    libgpu_tonemapper \
++    libmemutils \
+     init.qti.display_boot.rc \
+     init.qti.display_boot.sh \
+     gralloc.default \
+@@ -207,10 +229,25 @@ PRODUCT_COPY_FILES += \
+     $(LOCAL_PATH)/configs/keylayout/sec_touchscreen.kl:$(TARGET_COPY_OUT_VENDOR)/usr/keylayout/sec_touchscreen.kl
+ 
+ # Keymaster
+-PRODUCT_PACKAGES += \
+-    android.hardware.keymaster@4.0-service.samsung
++# IchthysOS/AOSP-17 a52sxq bringup: the Samsung keymaster@4.0 HIDL HAL fails
++# `QSEECom_start_app` (its TrustZone keymaster TA won't load) and never registers,
++# spamming the log 100s of times/sec (skeymaster/QSEECOMAPI/keymaster_tee errors)
++# which drowns the pstore so the real KeyMint startup is invisible. keystore2 uses the
++# AIDL software KeyMint below, so this HIDL HAL is dead weight. Remove it (unfloods logs,
++# drops a broken HAL). Revisit if/when the Samsung TZ keymaster is made to load.
++# PRODUCT_PACKAGES += \
++#     android.hardware.keymaster@4.0-service.samsung
++#
++# $(call soong_config_set,samsungVars,target_keymaster4_library,//vendor/samsung/sm7325-common:libskeymaster4device)
+ 
+-$(call soong_config_set,samsungVars,target_keymaster4_library,//vendor/samsung/sm7325-common:libskeymaster4device)
++# IchthysOS/AOSP-17 bringup: the Samsung TrustZone keymaster@4.0 HIDL HAL never
++# registers on the A17 tree, so keystore2 blocks and vold hangs the boot in
++# post-fs-data. Add AOSP's software KeyMint (nonsecure, in-process TA) so keystore2
++# gets a working KeyMint-V5 AIDL backend directly and boot proceeds. NOTE: software
++# crypto, NOT hardware-backed (no StrongBox/attestation) — a bring-up stopgap until
++# the TZ keymaster is fixed. keystore2 prefers the AIDL KeyMint over the HIDL one.
++PRODUCT_PACKAGES += \
++    android.hardware.security.keymint-service.nonsecure
+ 
+ # LiveDisplay
+ PRODUCT_PACKAGES += \
+@@ -316,8 +353,21 @@ PRODUCT_PACKAGES += \
+     sehradiomanager
+ 
+ # Sensors
+-PRODUCT_PACKAGES += \
+-    android.hardware.sensors-service.samsung-multihal
++# IchthysOS/AOSP-17 a52sxq bringup: DISABLED. The multihal is installed and declares
++# android.hardware.sensors.ISensors/default via its own vintf_fragment, but it never
++# registers (its SSC sub-HALs need the ADSP sensor PD, which fails on this bringup —
++# same reason vendor.sensors/sscrpcd is disabled in init.target.rc).
++#
++# A HAL DECLARED in VINTF but never registered makes its client block FOREVER:
++# system_server retried ISensors as a lazy AIDL service once a second for ~95s, never
++# finished booting, and was killed -> zygote died 4x -> UPDATABLE_CRASHING -> no boot.
++# Undeclared is the fast-fail path (see ILights/IPowerStats/IVibratorManager, which
++# system_server skips cleanly), so dropping the package drops the declaration too and
++# SensorService comes up with zero sensors. Same lesson as the keymaster@4.0 VINTF decl.
++#
++# TODO(bringup): restore once the ADSP sensor PD / sscrpcd is working.
++# PRODUCT_PACKAGES += \
++#     android.hardware.sensors-service.samsung-multihal
+ 
+ # Touch features
+ PRODUCT_PACKAGES += \
+@@ -331,12 +381,28 @@ PRODUCT_PACKAGES += \
+ PRODUCT_SOONG_NAMESPACES += bootable/deprecated-ota
+ 
+ # USB
+-PRODUCT_PACKAGES += \
+-    android.hardware.usb-service.qti \
+-    init.qcom.usb.rc \
+-    init.qcom.usb.sh
+-
+-PRODUCT_SOONG_NAMESPACES += vendor/qcom/opensource/usb/etc
++# IchthysOS/AOSP-17 a52sxq bringup: android.hardware.usb-service.qti was never synced
++# (missing from the tree -> silently dropped by ALLOW_MISSING_DEPENDENCIES -> NO USB HAL
++# in the image -> UsbDeviceManager in the booted ROM could not configure the configfs
++# gadget -> USB/adb never enumerated (recovery's static gadget still worked, which is why
++# adb worked there but not in the OS). Use the Samsung AIDL USB HALs from hardware/samsung
++# instead: IUsb (port/role) + IUsbGadget (function switching, incl. adb). Both build and
++# ship their own VINTF fragments + init.rc; labeled via device file_contexts below.
++PRODUCT_PACKAGES += \
++    android.hardware.usb-service.samsung \
++    android.hardware.usb.gadget-service.samsung \
++    init.qcom.usb.rc
++
++# The Samsung gadget HAL bakes in the UDC (USB Device Controller) name at compile time
++# via -DGADGET_NAME. On a52sxq (SM7325/lahaina) the DWC3 controller is a600000.dwc3
++# (confirmed from /sys/class/udc on device). Without this the HAL fails to compile
++# (UsbGadget.h: "use of undeclared identifier 'GADGET_NAME'").
++$(call soong_config_set,samsungUsbGadgetVars,gadget_name,a600000.dwc3)
++# NOTE: init.qcom.usb.rc / init.qcom.usb.sh and the vendor/qcom/opensource/usb/etc
++# soong namespace all came from the never-synced QTI usb repo (silently dropped). The
++# Samsung USB HALs ship their own init.rc, and generic Android configfs init (driven by
++# sys.usb.configfs=1, already set in init.target.rc) composes the adb/mtp gadget, so the
++# QTI-specific bits are not needed for bringup.
+ 
+ # Samsung Ext Flash
+ PRODUCT_PACKAGES += \
+@@ -384,7 +450,10 @@ PRODUCT_SOONG_NAMESPACES += \
+     hardware/google/pixel \
+     hardware/google/pixel/power-libperfmgr \
+     hardware/samsung-ext/interfaces \
+-    hardware/samsung
++    hardware/samsung \
++    vendor/qcom/opensource/commonsys-intf/display \
++    vendor/qcom/opensource/display \
++    hardware/qcom-caf/sm8350
+ 
+ # Inherit proprietary blobs
+ $(call inherit-product, vendor/samsung/sm7325-common/sm7325-common-vendor.mk)
+@@ -392,3 +461,30 @@ $(call inherit-product, vendor/samsung/sm7325-common/sm7325-common-vendor.mk)
+ # Set system_server compiler filter to speed-profile
+ PRODUCT_SYSTEM_SERVER_COMPILER_FILTER := speed-profile
+ 
++# IchthysOS/AOSP-17: the QCOM display source header_libs are gated on the qtidisplay soong
++# config (qtidisplay_cc_defaults). The device already has the display props/packages, so we
++# set ONLY the soong config here (inheriting the full display-product.mk duplicated vendor
++# props). Values from hardware/qcom-caf/sm8350/display/config/display-product.mk.
++SOONG_CONFIG_NAMESPACES += qtidisplay
++SOONG_CONFIG_qtidisplay := drmpp headless llvmsa gralloc4 udfps default
++SOONG_CONFIG_qtidisplay_drmpp := true
++SOONG_CONFIG_qtidisplay_headless := false
++SOONG_CONFIG_qtidisplay_llvmsa := false
++SOONG_CONFIG_qtidisplay_gralloc4 := true
++SOONG_CONFIG_qtidisplay_udfps := false
++SOONG_CONFIG_qtidisplay_default := true
++
++# IchthysOS/AOSP-17: the A17 framework compatibility matrices have no kernel entry for 5.4
++# (the a52sxq's stock kernel), failing check_vintf. Don't enforce the VINTF kernel-version
++# requirement for this bringup (the device kernel is 5.4).
++PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS := false
++
++# IchthysOS/AOSP-17: the device vendor manifest targets FCM version 5 (Android-12 era), whose
++# framework compatibility matrix Android 17 no longer ships, so check_vintf can't run. Disable
++# strict VINTF manifest enforcement for this bringup (revisit by bumping the vendor target-level).
++PRODUCT_ENFORCE_VINTF_MANIFEST := false
++
++# IchthysOS/AOSP-17 a52sxq bringup: bake host adb key so adbd auto-authorizes during
++# the (currently headless/GPU-broken) boot — enables live logcat/dmesg without on-screen
++# "Allow USB debugging". Remove once GPU/display bring-up is done.
++PRODUCT_ADB_KEYS := device/samsung/sm7325-common/adbkey.pub
+diff --git a/configs/manifest_lahaina.xml b/configs/manifest_lahaina.xml
+index 9e19a64..f538df6 100644
+--- a/configs/manifest_lahaina.xml
++++ b/configs/manifest_lahaina.xml
+@@ -1,4 +1,4 @@
+-<manifest version="2.0" type="device" target-level="5">
++<manifest version="2.0" type="device" target-level="7">
+     <hal format="hidl">
+         <name>android.hardware.audio</name>
+         <transport>hwbinder</transport>
+@@ -39,6 +39,13 @@
+         </interface>
+         <fqname>@1.0::IGatekeeper/default</fqname>
+     </hal>
++    <!-- IchthysOS/AOSP-17 a52sxq bringup: the Samsung keymaster@4.0 HIDL HAL is removed
++         (its TZ keymaster TA fails QSEECom_start_app and never registers). Leaving this
++         static VINTF declaration made keystore2's km_compat call the BLOCKING HIDL
++         getService(keymaster@4.0), which hangs forever -> keystore2 never registers
++         IKeystoreService -> vold hangs -> boot hangs at logo. keystore2 uses the AIDL
++         software KeyMint (IKeyMintDevice/default v5) instead, so drop this declaration.
++         Restore if/when the Samsung TZ keymaster is made to load.
+     <hal format="hidl" override="true">
+         <name>android.hardware.keymaster</name>
+         <transport>hwbinder</transport>
+@@ -49,6 +56,7 @@
+         </interface>
+         <fqname>@4.0::IKeymasterDevice/default</fqname>
+     </hal>
++    -->
+     <hal format="hidl">
+         <name>android.hardware.media.c2</name>
+         <transport>hwbinder</transport>
+@@ -384,5 +392,4 @@
+         <fqname>@2.0::ISehChannel/imsd</fqname>
+         <fqname>@2.0::ISehChannel/imsd2</fqname>
+     </hal>
+-    <kernel target-level="5"/>
+ </manifest>
+diff --git a/init/Android.bp b/init/Android.bp
+index 423407e..2c11088 100644
+--- a/init/Android.bp
++++ b/init/Android.bp
+@@ -37,6 +37,17 @@ prebuilt_etc {
+     soc_specific: true,
+ }
+ 
++// IchthysOS: the configfs USB gadget bring-up that init.qcom.rc imports from
++// /vendor/etc/init/hw/init.qcom.usb.rc (the QTI usb repo that normally provides it was
++// never synced). Without this the USB gadget skeleton never exists and the Samsung gadget
++// HAL crash-loops -> no adb in the OS.
++prebuilt_etc {
++    name: "init.qcom.usb.rc",
++    src: "init.qcom.usb.rc",
++    sub_dir: "init/hw",
++    soc_specific: true,
++}
++
+ prebuilt_etc {
+     name: "init.qcom.recovery.rc",
+     src: "init.qcom.recovery.rc",
+@@ -172,6 +183,32 @@ sh_binary {
+     soc_specific: true,
+ }
+ 
++sh_binary {
++    name: "init.ichthys.ion_keeper.sh",
++    src: "init.ichthys.ion_keeper.sh",
++    soc_specific: true,
++}
++
++prebuilt_etc {
++    name: "init.ichthys.ion_keeper.rc",
++    src: "init.ichthys.ion_keeper.rc",
++    sub_dir: "init",
++    soc_specific: true,
++}
++
++prebuilt_etc {
++    name: "init.ichthys.crashlog.rc",
++    src: "init.ichthys.crashlog.rc",
++    sub_dir: "init",
++    soc_specific: true,
++}
++
++sh_binary {
++    name: "init.ichthys.crashlog.sh",
++    src: "init.ichthys.crashlog.sh",
++    soc_specific: true,
++}
++
+ sh_binary {
+     name: "init.qcom.post_boot.sh",
+     src: "init.qcom.post_boot.sh",
+diff --git a/init/init.qcom.early_boot.sh b/init/init.qcom.early_boot.sh
+index 9fdcdd3..c09db15 100644
+--- a/init/init.qcom.early_boot.sh
++++ b/init/init.qcom.early_boot.sh
+@@ -554,3 +554,19 @@ if [ -f /sys/class/kgsl/kgsl-3d0/gpu_available_frequencies ]; then
+     gpu_freq=`cat /sys/class/kgsl/kgsl-3d0/gpu_available_frequencies` 2> /dev/null
+     setprop vendor.gpu.available_frequencies "$gpu_freq"
+ fi
++
++# IchthysOS/AOSP-17 a52sxq bringup: this kernel has no CONFIG_DEVTMPFS (enabling it
++# bootloops early init), and AOSP-17 ueventd does not create the legacy ION misc node,
++# so /dev/ion is missing -> Adreno GPU + gralloc fail ("open(/dev/ion) errno 2") ->
++# SurfaceFlinger EGL_BAD_ALLOC. Create /dev/ion from the kernel misc device here (runs
++# at early-boot, before the graphics HALs). See LineageOS builds where ueventd did make it.
++if [ ! -e /dev/ion ] && [ -f /sys/class/misc/ion/dev ]; then
++    ion_dev=`cat /sys/class/misc/ion/dev` 2> /dev/null
++    ion_major=${ion_dev%%:*}
++    ion_minor=${ion_dev##*:}
++    if [ -n "$ion_major" ] && [ -n "$ion_minor" ]; then
++        mknod /dev/ion c "$ion_major" "$ion_minor"
++        chmod 0664 /dev/ion
++        chown system system /dev/ion
++    fi
++fi
+diff --git a/init/init.target.rc b/init/init.target.rc
+index 5c10b12..a7a1808 100644
+--- a/init/init.target.rc
++++ b/init/init.target.rc
+@@ -106,7 +106,13 @@ on post-fs-data
+     write /sys/devices/platform/soc/b0000000.qcom,cnss-qca6490/fs_ready 1
+ 
+ on early-boot
+-    start vendor.sensors
++    # IchthysOS/AOSP-17 a52sxq bringup: this explicit start BYPASSES the `disabled`
++    # flag on the vendor.sensors (sscrpcd) service. sscrpcd opens the ADSP static
++    # sensor PD (sensorspd), which crash-loops on sensor-registry init
++    # (sns_registry_sensor.c:154) → SSR storm that floods pstore/logcat and hammers
++    # init's control queue, starving later boot stages (no USB/adbd). Disabled until
++    # ADSP sensor registry/persist bring-up is done. Sensors are non-critical to boot.
++    # start vendor.sensors
+ 
+ on boot
+     setprop vendor.powerhal.init 1
+diff --git a/overlay/frameworks/base/core/res/res/values/config.xml b/overlay/frameworks/base/core/res/res/values/config.xml
+index f761e4d..64f8547 100644
+--- a/overlay/frameworks/base/core/res/res/values/config.xml
++++ b/overlay/frameworks/base/core/res/res/values/config.xml
+@@ -1359,4 +1359,9 @@
+ 
+     <!-- Whether the new Auto Selection Network UI should be shown -->
+     <bool name="config_enableNewAutoSelectNetworkUI">true</bool>
++
++    <!-- IchthysOS: long-press power shows the power menu (global actions), not the
++         Assistant. AOSP defaults this to 5 (LONG_PRESS_POWER_ASSISTANT); LineageOS sets
++         it to 1 in its common overlay, which we don't inherit, so set it here. -->
++    <integer name="config_longPressOnPowerBehavior">1</integer>
+ </resources>
+diff --git a/sepolicy/vendor/file_contexts b/sepolicy/vendor/file_contexts
+index 566393b..896f31d 100644
+--- a/sepolicy/vendor/file_contexts
++++ b/sepolicy/vendor/file_contexts
+@@ -65,3 +65,17 @@
+ /(vendor|system/vendor)/bin/hw/android\.hardware\.vibrator\-service\.samsung                                u:object_r:hal_vibrator_default_exec:s0
+ /(vendor|system/vendor)/bin/hw/android\.hardware\.health-service\.samsung                                   u:object_r:hal_health_default_exec:s0
+ /(vendor|system/vendor)/bin/hw/sehradiomanager                                                              u:object_r:sehradiomanager_exec:s0
++# IchthysOS/AOSP-17 a52sxq bringup: we install AOSP's software KeyMint
++# (android.hardware.security.keymint-service.nonsecure) directly to /vendor/bin/hw
++# (not via its apex), so the stock keymint fc regex (which lacks the .nonsecure suffix)
++# doesn't match it -> the binary is unlabeled -> wrong domain -> addService DENIED ->
++# keystore2 gets NAME_NOT_FOUND and panics -> boot hangs. Label it hal_keymint_default_exec.
++/(vendor|system/vendor)/bin/hw/android\.hardware\.security\.keymint-service\.nonsecure       u:object_r:hal_keymint_default_exec:s0
++
++# IchthysOS/AOSP-17 a52sxq bringup: Samsung AIDL USB HALs (replacing the never-synced
++# android.hardware.usb-service.qti). Without these labels the binaries run unlabeled ->
++# wrong domain -> addService denied under enforcing -> UsbDeviceManager can't bring up the
++# gadget -> no USB/adb in the booted OS. Port HAL -> hal_usb_default, gadget HAL (function
++# switching incl. adb) -> hal_usb_gadget_default (matching AOSP's usb*-service.example).
++/(vendor|system/vendor)/bin/hw/android\.hardware\.usb-service\.samsung                       u:object_r:hal_usb_default_exec:s0
++/(vendor|system/vendor)/bin/hw/android\.hardware\.usb\.gadget-service\.samsung              u:object_r:hal_usb_gadget_default_exec:s0

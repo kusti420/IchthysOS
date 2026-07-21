@@ -1,0 +1,44 @@
+diff --git a/legacy/qcwcn/config/Android.mk b/legacy/qcwcn/config/Android.mk
+index 1c1622d..361706e 100644
+--- a/legacy/qcwcn/config/Android.mk
++++ b/legacy/qcwcn/config/Android.mk
+@@ -18,7 +18,10 @@ LOCAL_PATH := $(call my-dir)
+ #########################
+ 
+ WIFI_DRIVER_SOCKET_IFACE := wlan0
+-ifeq ($(strip $(WPA_SUPPLICANT_VERSION)),VER_0_8_X)
+-  include external/wpa_supplicant_8/wpa_supplicant/wpa_supplicant_conf.mk
+-endif
++# IchthysOS/AOSP-17: this AOSP legacy WLAN tree is unused (we use hardware/qcom-caf/wlan,
++# which provides wpa_supplicant.conf via soong). The legacy wpa_supplicant_conf.mk include
++# now hard-errors under AOSP-17 (converted to soong), so it is disabled here.
++#ifeq ($(strip $(WPA_SUPPLICANT_VERSION)),VER_0_8_X)
++#  include external/wpa_supplicant_8/wpa_supplicant/wpa_supplicant_conf.mk
++#endif
+ #######################
+diff --git a/wcn6740/qcwcn/wpa_supplicant_8_lib/Android.bp b/wcn6740/qcwcn/wpa_supplicant_8_lib/Android.bp
+index 75e0eea..195f56b 100644
+--- a/wcn6740/qcwcn/wpa_supplicant_8_lib/Android.bp
++++ b/wcn6740/qcwcn/wpa_supplicant_8_lib/Android.bp
+@@ -32,7 +32,7 @@ license {
+ }
+ 
+ cc_library_static {
+-    name: "lib_driver_cmd_qcwcn",
++    name: "lib_driver_cmd_qcwcn_pixel_wcn6740",
+     shared_libs: [
+         "libc",
+         "libcutils",
+diff --git a/wcn7760/qcwcn/wpa_supplicant_8_lib/Android.bp b/wcn7760/qcwcn/wpa_supplicant_8_lib/Android.bp
+index 81c88c3..ace0929 100644
+--- a/wcn7760/qcwcn/wpa_supplicant_8_lib/Android.bp
++++ b/wcn7760/qcwcn/wpa_supplicant_8_lib/Android.bp
+@@ -37,7 +37,7 @@ license {
+ }
+ 
+ cc_library_static {
+-    name: "lib_driver_cmd_qcwcn",
++    name: "lib_driver_cmd_qcwcn_pixel_wcn7760",
+     shared_libs: [
+         "libc",
+         "libcutils",

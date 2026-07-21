@@ -25,6 +25,8 @@ import android.provider.Settings;
 import android.util.AttributeSet;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 
@@ -79,8 +81,10 @@ public class StatusBarLogo extends ImageView implements TunerService.Tunable, Da
     private int mStyle;
     private int mTint = Color.WHITE;
 
-    // The start-side container this logo lives in, and the clock it is positioned around.
-    private LinearLayout mAnchorContainer;
+    // The start-side container (LEFT position, next to the clock) and the end-side container
+    // (RIGHT position, by the system icons) the logo can live in, plus the clock it anchors to.
+    private LinearLayout mStartContainer;
+    private LinearLayout mEndContainer;
     private View mClockView;
 
     public StatusBarLogo(Context context) {
@@ -98,47 +102,71 @@ public class StatusBarLogo extends ImageView implements TunerService.Tunable, Da
     }
 
     /**
-     * Anchors the logo into the given start-side container, positioned relative to
-     * {@code clockView}. Must be called before the view is attached to the window.
+     * Anchors the logo. LEFT position places it in {@code startContainer} next to
+     * {@code clockView}; RIGHT position places it at the end of {@code endContainer}
+     * (the far-right system-icon group). Must be called before the view is attached.
      */
-    public void anchorTo(LinearLayout container, View clockView) {
-        mAnchorContainer = container;
+    public void anchorTo(LinearLayout startContainer, LinearLayout endContainer, View clockView) {
+        mStartContainer = startContainer;
+        mEndContainer = endContainer;
         mClockView = clockView;
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.MATCH_PARENT);
-        lp.gravity = Gravity.CENTER_VERTICAL;
         final int pad = (int) (4 * getResources().getDisplayMetrics().density);
         setPaddingRelative(pad, 0, pad, 0);
-        setLayoutParams(lp);
         addToContainer();
     }
 
-    private int computeTargetIndex() {
-        int clockIndex = mAnchorContainer.indexOfChild(mClockView);
-        if (clockIndex < 0) {
-            return mPosition == POSITION_LEFT ? 0 : mAnchorContainer.getChildCount();
+    private LinearLayout targetContainer() {
+        return mPosition == POSITION_LEFT ? mStartContainer : mEndContainer;
+    }
+
+    private int computeTargetIndex(LinearLayout container) {
+        if (mPosition == POSITION_LEFT) {
+            // Just before the clock on the start side.
+            int clockIndex = container.indexOfChild(mClockView);
+            return clockIndex < 0 ? 0 : clockIndex;
         }
-        return mPosition == POSITION_LEFT ? clockIndex : clockIndex + 1;
+        // RIGHT: append to the end-side container (far right, after the system icons).
+        return container.getChildCount();
+    }
+
+    // Re-parenting the logo (removeView/addView) must NOT happen synchronously from
+    // onTuningChanged: the first tuning callback fires from addTunable() inside
+    // onAttachedToWindow, i.e. while the parent container is mid-iteration in
+    // dispatchAttachedToWindow. Mutating its children there corrupts the loop (null child ->
+    // NPE crash loop). Defer to the next frame when we're already attached; do it inline
+    // (pre-attach, safe) otherwise.
+    private void scheduleAddToContainer() {
+        if (isAttachedToWindow()) {
+            post(this::addToContainer);
+        } else {
+            addToContainer();
+        }
     }
 
     private void addToContainer() {
-        if (mAnchorContainer == null || mInLayoutChange) {
+        final LinearLayout target = targetContainer();
+        if (target == null || mInLayoutChange) {
             return;
         }
-        final int current = mAnchorContainer.indexOfChild(this);
-        final int target = computeTargetIndex();
-        // Already at the right spot — do NOT remove/re-add, which would churn attach state
-        // and (during the initial tuning callback) recurse infinitely.
-        if (current == target) {
+        final ViewParent parent = getParent();
+        final ViewGroup currentParent = (parent instanceof ViewGroup) ? (ViewGroup) parent : null;
+        final int targetIndex = computeTargetIndex(target);
+        // Already in the right container at the right spot — do NOT remove/re-add, which would
+        // churn attach state and (during the initial tuning callback) recurse infinitely.
+        if (currentParent == target && target.indexOfChild(this) == targetIndex) {
             return;
         }
         mInLayoutChange = true;
         try {
-            if (current >= 0) {
-                mAnchorContainer.removeView(this);
+            if (currentParent != null) {
+                currentParent.removeView(this);
             }
-            mAnchorContainer.addView(this, computeTargetIndex());
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.MATCH_PARENT);
+            lp.gravity = Gravity.CENTER_VERTICAL;
+            setLayoutParams(lp);
+            target.addView(this, computeTargetIndex(target));
         } finally {
             mInLayoutChange = false;
         }
@@ -179,7 +207,7 @@ public class StatusBarLogo extends ImageView implements TunerService.Tunable, Da
                 break;
             case STATUS_BAR_LOGO_POSITION:
                 mPosition = TunerService.parseInteger(newValue, POSITION_LEFT);
-                addToContainer();
+                scheduleAddToContainer();
                 break;
             case STATUS_BAR_LOGO_STYLE:
                 mStyle = TunerService.parseInteger(newValue, 0);

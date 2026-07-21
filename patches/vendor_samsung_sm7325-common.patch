@@ -1,0 +1,28 @@
+diff --git a/Android.bp b/Android.bp
+index abd4c2a..13b9ed3 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -12743,6 +12743,9 @@ prebuilt_etc_xml {
+ cc_prebuilt_binary {
+     name: "adpl",
+     owner: "samsung",
++    // IchthysOS/AOSP-17: adpl needs rmnet_* symbols that the lineage-24.0 librmnetctl
++    // (dataservices) no longer exports (blob-vs-lib version skew). Skip the ELF dep check.
++    check_elf_files: false,
+     target: {
+         android_arm64: {
+             srcs: [
+diff --git a/proprietary/vendor/etc/init/vendor.sensors.sscrpcd.rc b/proprietary/vendor/etc/init/vendor.sensors.sscrpcd.rc
+index 741875a..b003e20 100644
+--- a/proprietary/vendor/etc/init/vendor.sensors.sscrpcd.rc
++++ b/proprietary/vendor/etc/init/vendor.sensors.sscrpcd.rc
+@@ -35,3 +35,9 @@ service vendor.sensors /vendor/bin/sscrpcd sensorspd
+     group system wakelock
+     capabilities BLOCK_SUSPEND
+     shutdown critical
++    # IchthysOS/AOSP-17 a52sxq bringup: sscrpcd internally loops forever ("daemon will
++    # restart after 100ms") failing to reach the ADSP sensor PD, flooding init's
++    # control-message queue (dropping keystore2's interface_start -> boot hang) AND
++    # saturating pstore so the real early-boot error is invisible. DISABLE it entirely
++    # for now (sensors are non-critical for first boot); revisit once ADSP bring-up done.
++    disabled

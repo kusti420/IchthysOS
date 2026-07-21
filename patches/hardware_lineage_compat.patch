@@ -1,0 +1,87 @@
+diff --git a/Android.bp b/Android.bp
+index af558b0..0d840da 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -309,7 +309,9 @@ cc_library {
+ cc_library {
+     name: "libgui_shim_vendor",
+     defaults: ["libgui_shim_defaults"],
+-    shared_libs: ["libgui_vendor"],
++    // IchthysOS/AOSP-17: AOSP's libgui is vendor_available, so link it directly instead of
++    // LineageOS's separate libgui_vendor (which comes from their frameworks/native fork).
++    shared_libs: ["libgui"],
+     vendor: true,
+ }
+ 
+@@ -766,54 +768,9 @@ cc_prebuilt_library_shared {
+     compile_multilib: "both",
+ }
+ 
+-cc_prebuilt_library_shared {
+-    name: "libprotobuf-cpp-full-21.12-vendorcompat",
+-    stem: "libprotobuf-cpp-full-21.12",
+-    vendor: true,
+-    strip: {
+-        none: true,
+-    },
+-    shared_libs: [
+-        "libc++",
+-        "liblog",
+-        "libz",
+-    ],
+-    target: {
+-        android_arm: {
+-            srcs: ["libprotobuf/arm/libprotobuf-cpp-full-21.12.so"],
+-        },
+-        android_arm64: {
+-            srcs: select(soong_config_variable("lineageVarsPlugin", "TARGET_MAX_PAGE_SIZE_SUPPORTED"), {
+-                "16384": ["libprotobuf/arm64_16k/libprotobuf-cpp-full-21.12.so"],
+-                default: ["libprotobuf/arm64/libprotobuf-cpp-full-21.12.so"],
+-            }),
+-        },
+-    },
+-}
+-
+-cc_prebuilt_library_shared {
+-    name: "libprotobuf-cpp-lite-21.12-vendorcompat",
+-    stem: "libprotobuf-cpp-lite-21.12",
+-    vendor: true,
+-    strip: {
+-        none: true,
+-    },
+-    shared_libs: [
+-        "libc++",
+-        "liblog",
+-    ],
+-    target: {
+-        android_arm: {
+-            srcs: ["libprotobuf/arm/libprotobuf-cpp-lite-21.12.so"],
+-        },
+-        android_arm64: {
+-            srcs: select(soong_config_variable("lineageVarsPlugin", "TARGET_MAX_PAGE_SIZE_SUPPORTED"), {
+-                "16384": ["libprotobuf/arm64_16k/libprotobuf-cpp-lite-21.12.so"],
+-                default: ["libprotobuf/arm64/libprotobuf-cpp-lite-21.12.so"],
+-            }),
+-        },
+-    },
+-}
++// IchthysOS/AOSP-17: the "-vendorcompat" 21.12 protobuf libs are already provided by
++// AOSP-17 (prebuilts/misc/protobuf_vendorcompat); dropped here to avoid duplicate modules.
++// The Samsung blobs link the 3.9.1-vendorcompat libs (defined above), not these.
+ 
+ cc_prebuilt_library_shared {
+     name: "libprotobuf-cpp-lite-21.12",
+@@ -830,10 +787,9 @@ cc_prebuilt_library_shared {
+             srcs: ["libprotobuf/arm/libprotobuf-cpp-lite-21.12.so"],
+         },
+         android_arm64: {
+-            srcs: select(soong_config_variable("lineageVarsPlugin", "TARGET_MAX_PAGE_SIZE_SUPPORTED"), {
+-                "16384": ["libprotobuf/arm64_16k/libprotobuf-cpp-lite-21.12.so"],
+-                default: ["libprotobuf/arm64/libprotobuf-cpp-lite-21.12.so"],
+-            }),
++            // IchthysOS/AOSP-17: a52sxq is a 4K-page device; use the default (non-16K) lib
++            // directly instead of the lineageVarsPlugin soong-config select (not set here).
++            srcs: ["libprotobuf/arm64/libprotobuf-cpp-lite-21.12.so"],
+         },
+     },
+ }

@@ -1,0 +1,13 @@
+diff --git a/common/public/attributes b/common/public/attributes
+index bff79d0..2cfd56a 100644
+--- a/common/public/attributes
++++ b/common/public/attributes
+@@ -4,3 +4,8 @@ hal_attribute_lineage(lineage_livedisplay)
+ hal_attribute_lineage(lineage_touch)
+ hal_attribute_lineage(lineage_trust)
+ hal_attribute_lineage(lineage_powershare)
++
++# IchthysOS/AOSP-17: sdcard_posix (device/lineage/sepolicy/common/private/file.te) uses this
++# attribute but the lineage-24.0 device/lineage/sepolicy doesn't declare it (and LineageOS's
++# system/sepolicy hasn't diverged from AOSP-17 yet to add it). Declare it here.
++attribute sdcard_posix_contextmount_type;
